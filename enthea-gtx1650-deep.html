@@ -1,0 +1,2147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ENTHEA · GTX 1650 Deep</title>
+<style>
+  :root{
+    --bg:#05060a; --ink:#e7e2f7; --dim:#9a93b8; --line:rgba(170,150,255,.18);
+    --glass:rgba(11,10,21,.80); --accent:#b48bff; --accent2:#62e6c9;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  /* CSS fallback — visible even if WebGL blocks on first paint */
+  body::before{content:'';position:fixed;inset:0;z-index:-1;
+    background:linear-gradient(135deg,#1a0a2e 0%,#0d1f3c 35%,#162447 65%,#1f0a3d 100%);
+    background-size:200% 200%;animation:bootbg 6s ease infinite}
+  @keyframes bootbg{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;pointer-events:none;background:#0a0818}
+  #bootBar{position:fixed;top:34px;right:8px;z-index:30;width:180px;height:3px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+  #bootFill{height:100%;width:0%;background:linear-gradient(90deg,#62e6c9,#b48bff);animation:bootload 28s linear forwards}
+  @keyframes bootload{0%{width:5%}40%{width:45%}75%{width:80%}100%{width:100%}}
+  #bootBar.done{opacity:0;transition:opacity 1s}
+
+  #title{position:fixed;top:18px;left:22px;z-index:8;pointer-events:auto;cursor:pointer;mix-blend-mode:screen;transition:opacity .5s}
+  #title h1{margin:0;position:relative;font-family:var(--mono);font-size:22px;letter-spacing:.42em;font-weight:600;
+    background:linear-gradient(92deg,#b48bff,#7bdcff,#62e6c9,#ffd36e,#ff9ad5,#9b7bff,#b48bff);-webkit-background-clip:text;background-clip:text;color:transparent;
+    background-size:300% 100%;animation:hue 17s linear infinite, aura 7s ease-in-out infinite}
+  #title h1::after{content:attr(data-text);position:absolute;left:0;top:0;pointer-events:none;   /* shimmer glint sweeping across */
+    background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.5) 47%,#fff 50%,rgba(255,255,255,.5) 53%,transparent 60%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;background-size:220% 100%;animation:glint 6.5s ease-in-out infinite}
+  @keyframes hue{to{background-position:300% 0}}
+  @keyframes aura{0%,100%{filter:drop-shadow(0 0 4px rgba(180,139,255,.32))}50%{filter:drop-shadow(0 0 11px rgba(123,220,255,.55))}}
+  @keyframes glint{0%{background-position:210% 0;opacity:0}6%{opacity:1}24%{background-position:-70% 0;opacity:1}33%{opacity:0}100%{background-position:-70% 0;opacity:0}}
+  @keyframes flipripple{0%{filter:none}50%{filter:hue-rotate(180deg) saturate(2) brightness(1.3)}100%{filter:none}}
+
+  #panel{position:fixed;top:0;left:0;height:100%;width:308px;z-index:20;padding:84px 18px 18px;overflow-y:auto;pointer-events:auto;
+    background:linear-gradient(100deg,rgba(9,8,17,.90),rgba(7,6,14,.80));backdrop-filter:blur(22px) saturate(1.1) brightness(.5);
+    -webkit-backdrop-filter:blur(22px) saturate(1.1) brightness(.5);border-right:1px solid var(--line);transition:transform .4s cubic-bezier(.22,1,.36,1);transform:translateX(0);text-shadow:0 1px 2px rgba(0,0,0,.55)}
+  #panel.hidden{transform:translateX(-100%)}
+  #panel.hidden.peek{transform:translateX(0)}
+  /* collapse chevron — pinned to top of the panel, rides with it */
+  #panelCollapse{position:fixed;top:14px;right:16px;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:var(--dim);display:grid;place-items:center;cursor:pointer;font-size:19px;line-height:1;z-index:8;transition:.15s}
+  #panelCollapse:hover{color:#fff;border-color:var(--accent);background:rgba(180,139,255,.2)}
+  #panel::-webkit-scrollbar{width:6px}#panel::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+
+  /* edge handle — appears when collapsed; hover peeks, click pins */
+  #edge{position:fixed;top:0;left:0;width:22px;height:100%;z-index:6;display:none;cursor:e-resize}
+  body.collapsed #edge{display:block}
+  #edge::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:3px;height:44px;border-radius:3px;
+    background:linear-gradient(var(--accent),var(--accent2));opacity:.5;box-shadow:0 0 12px rgba(180,139,255,.55);transition:opacity .2s,height .2s}
+  #edge:hover::before{opacity:1;height:78px}
+
+  /* immersive (fullscreen): nothing but the colors — left-edge hover still peeks the panel */
+  body.immersive #title, body.immersive #hint, body.immersive #infoBtn, body.immersive #burger,
+  body.immersive #phaseHUD, body.immersive #breath{ opacity:0 !important; pointer-events:none !important; }
+  body.immersive #edge::before{ opacity:0 }
+  body.hide-cursor, body.hide-cursor *{ cursor:none !important; }  /* auto-hide cursor when idle in fullscreen */
+
+  .group{margin-bottom:18px}
+  .label{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;display:flex;justify-content:space-between}
+  .label .val{color:var(--accent2)}
+
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .mode{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;padding:9px 8px;border:1px solid var(--line);border-radius:9px;
+    background:rgba(255,255,255,.02);color:var(--dim);cursor:pointer;text-align:left;line-height:1.25;transition:.18s;user-select:none}
+  .mode:hover{border-color:rgba(180,139,255,.5);color:var(--ink)}
+  .mode.active{background:linear-gradient(135deg,rgba(180,139,255,.22),rgba(98,230,201,.12));border-color:var(--accent);color:#fff;
+    box-shadow:0 0 0 1px rgba(180,139,255,.25),0 6px 22px -8px rgba(180,139,255,.5)}
+  .mode b{display:block;font-size:11px;letter-spacing:.1em}
+  .mode span{font-size:8.5px;color:var(--dim);letter-spacing:.04em}
+
+  input[type=range]{-webkit-appearance:none;width:100%;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;
+    box-shadow:0 0 10px rgba(180,139,255,.9),0 0 0 4px rgba(180,139,255,.18);cursor:pointer;transition:transform .1s}
+  input[type=range]::-webkit-slider-thumb:active{transform:scale(1.25)}
+
+  .pills{display:flex;flex-wrap:wrap;gap:5px}
+  .pill{font-family:var(--mono);font-size:9px;letter-spacing:.08em;padding:6px 9px;border:1px solid var(--line);border-radius:20px;
+    color:var(--dim);cursor:pointer;transition:.15s;text-transform:uppercase}
+  .pill:hover{color:var(--ink);border-color:rgba(180,139,255,.45)}
+  .pill.active{background:rgba(180,139,255,.18);border-color:var(--accent);color:#fff}
+
+  .toggles{display:flex;flex-direction:column;gap:7px}
+  .tg{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:10px;letter-spacing:.08em;
+    color:var(--dim);cursor:pointer;padding:7px 10px;border:1px solid var(--line);border-radius:9px;transition:.15s;user-select:none}
+  .tg:hover{color:var(--ink)}
+  .tg .sw{width:30px;height:16px;border-radius:10px;background:rgba(255,255,255,.08);position:relative;transition:.2s;flex:none}
+  .tg .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--dim);transition:.2s}
+  .tg.on{color:#fff;border-color:rgba(98,230,201,.45)}
+  .tg.on .sw{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .tg.on .sw::after{left:16px;background:#fff}
+
+  .fab{position:fixed;z-index:7;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);
+    background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:var(--ink);cursor:pointer;
+    font-size:17px;display:grid;place-items:center;transition:.18s}
+  .fab:hover{border-color:var(--accent);color:#fff;transform:translateY(-1px)}
+  #burger{top:18px;right:18px}
+  #infoBtn{top:18px;right:70px}
+
+  #hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.12em;color:var(--dim);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    padding:7px 16px;border-radius:20px;border:1px solid var(--line);transition:opacity .5s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #hint b{color:var(--accent2)}
+
+  #science{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:rgba(3,3,8,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  #science.show{display:grid}
+  .card{width:min(620px,92vw);max-height:84vh;overflow-y:auto;background:linear-gradient(150deg,rgba(18,15,32,.96),rgba(9,8,18,.96));
+    border:1px solid var(--line);border-radius:18px;padding:28px 30px;box-shadow:0 30px 80px -20px rgba(0,0,0,.8)}
+  .card h2{margin:0 0 4px;font-family:var(--mono);font-size:15px;letter-spacing:.18em;color:#fff}
+  .card .tag{font-family:var(--mono);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent2);margin-bottom:16px}
+  .card p{font-size:13.5px;line-height:1.62;color:var(--ink);margin:0 0 13px}
+  .card .math{font-family:var(--mono);font-size:12px;background:rgba(180,139,255,.08);border:1px solid var(--line);border-radius:9px;
+    padding:11px 13px;margin:0 0 13px;color:var(--accent2);letter-spacing:.02em;overflow-x:auto;white-space:nowrap}
+  .card .refs{font-family:var(--mono);font-size:10px;line-height:1.7;color:var(--dim);border-top:1px solid var(--line);padding-top:13px;margin-top:4px}
+  .card .refs b{color:var(--accent);font-weight:500}
+  .card .flag{font-size:11.5px;color:#ffcf7a;background:rgba(255,170,80,.08);border:1px solid rgba(255,170,80,.25);border-radius:8px;padding:9px 11px;margin:0 0 13px}
+  .card .close{float:right;cursor:pointer;color:var(--dim);font-size:20px;line-height:1;margin:-6px -6px 0 0}
+  .card .close:hover{color:#fff}
+
+  #breath{position:fixed;inset:0;z-index:8;display:none;place-items:center;pointer-events:none}
+  #breath.show{display:grid}
+  #breathRing{width:42vmin;height:42vmin;border-radius:50%;border:2px solid rgba(98,230,201,.55);
+    box-shadow:0 0 60px rgba(98,230,201,.35),inset 0 0 60px rgba(180,139,255,.25);
+    display:grid;place-items:center;transition:transform 4s cubic-bezier(.4,0,.5,1)}
+  #breathTxt{font-family:var(--mono);font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:#fff;text-shadow:0 0 18px rgba(98,230,201,.8)}
+
+  #fatal{position:fixed;inset:0;z-index:50;display:none;place-items:center;text-align:center;padding:30px;
+    font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--ink);background:var(--bg)}
+
+  /* ---- PRO: math HUD · scenes · midi ---- */
+  #mathHUD{position:fixed;right:14px;bottom:46px;z-index:6;display:none;max-width:310px;
+    font-family:var(--mono);font-size:9px;line-height:1.6;color:var(--dim);text-align:right;
+    background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--line);border-radius:10px;padding:10px 12px;pointer-events:none;white-space:nowrap;overflow:hidden}
+  body.immersive #mathHUD{opacity:0;pointer-events:none}
+  #mathHUD.on{display:block}
+  #mathHUD b{color:#fff;letter-spacing:.1em} #mathHUD .eq{color:var(--accent2)}
+  #mathHUD .aud{color:var(--accent)} #mathHUD .fps{color:var(--dim);opacity:.6}
+  #mathHUD .hot{color:#62e6c9} #mathHUD .cold{color:var(--dim)}
+  .scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .scenepad{font-family:var(--mono);font-size:11px;padding:9px 0;border:1px solid var(--line);border-radius:8px;
+    text-align:center;color:var(--dim);cursor:pointer;background:rgba(255,255,255,.02);transition:.15s;user-select:none}
+  .scenepad:hover{color:var(--ink);border-color:rgba(180,139,255,.5)}
+  .scenepad.full{color:#fff;border-color:var(--accent);background:linear-gradient(135deg,rgba(180,139,255,.24),rgba(98,230,201,.12))}
+  .audsel{width:100%;margin-top:6px;font-family:var(--mono);font-size:9px;background:rgba(255,255,255,.04);color:var(--ink);
+    border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;outline:none}
+  .audsel option{background:#12101e;color:var(--ink)}
+
+  .subs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .sub{font-family:var(--mono);font-size:8.5px;letter-spacing:.02em;padding:7px 3px;border:1px solid var(--line);border-radius:9px;
+    background:rgba(255,255,255,.02);color:var(--dim);cursor:pointer;text-align:center;line-height:1.2;transition:.16s;user-select:none}
+  .sub:hover{border-color:rgba(180,139,255,.5);color:var(--ink);transform:translateY(-1px)}
+  .sub.active{background:linear-gradient(135deg,rgba(180,139,255,.26),rgba(98,230,201,.12));border-color:var(--accent);color:#fff;
+    box-shadow:0 0 0 1px rgba(180,139,255,.25),0 6px 18px -8px rgba(180,139,255,.5)}
+  .sub .g{display:block;font-size:15px;line-height:1.15;margin-bottom:2px;filter:saturate(1.2)}
+  .subdesc{font-family:var(--mono);font-size:9px;line-height:1.55;color:var(--dim);margin:10px 2px 0;min-height:24px}
+  .subdesc b{color:var(--accent2)}
+  .tripbtn{width:100%;margin-top:11px;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
+    padding:11px;border-radius:10px;border:1px solid var(--line);background:rgba(180,139,255,.10);color:var(--ink);cursor:pointer;transition:.18s}
+  .tripbtn:hover{border-color:var(--accent);background:rgba(180,139,255,.22);color:#fff}
+  .tripbtn.live{background:linear-gradient(90deg,rgba(180,139,255,.38),rgba(98,230,201,.26));border-color:var(--accent2);color:#fff;
+    animation:livepulse 2.4s ease-in-out infinite}
+  @keyframes livepulse{50%{box-shadow:0 0 22px -4px rgba(98,230,201,.6)}}
+
+  #phaseHUD{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:12px;
+    background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);
+    border-radius:30px;padding:8px 14px 8px 12px;box-shadow:0 10px 40px -12px rgba(0,0,0,.7)}
+  #phaseHUD.show{display:flex}
+  .ph-glyph{font-size:22px;filter:drop-shadow(0 0 8px rgba(180,139,255,.7))}
+  .ph-meta{text-align:left;min-width:74px}
+  .ph-name{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:#fff}
+  .ph-phase{font-family:var(--mono);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent2)}
+  .ph-bar{width:130px;height:4px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+  .ph-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s linear}
+  .ph-x{cursor:pointer;color:var(--dim);font-size:12px;padding:2px 5px}.ph-x:hover{color:#fff}
+
+  /* ---- audio meter ---- */
+  #audioMeter{display:flex;gap:2px;margin-top:7px;height:36px}  /* always visible; bars stretch full height */
+  .mbar{flex:1;background:rgba(255,255,255,.05);border-radius:3px;display:flex;align-items:flex-end;overflow:hidden}
+  .mbar i{display:block;width:100%;height:0%;background:linear-gradient(0deg,var(--accent),var(--accent2));transition:height .05s linear}
+  #specLegend{display:flex;justify-content:space-between;font-family:var(--mono);font-size:7px;letter-spacing:.02em;text-transform:uppercase;margin-top:3px;opacity:.85}
+  .audstat{font-family:var(--mono);font-size:8.5px;line-height:1.5;color:var(--dim);margin-top:8px;min-height:0}
+  .audstat:empty{margin-top:0}
+  .audstat.warn{color:#ffcf7a} .audstat.live{color:var(--accent2)}
+  .audstat b{color:#fff;font-weight:600}
+
+  @media (max-width:640px){ .subs{grid-template-columns:repeat(2,1fr)} #phaseHUD{top:auto;bottom:56px} }
+
+  @media (max-width:640px){
+    #panel{width:86vw}#title{left:18px;top:14px}#title h1{font-size:17px}
+  }
+</style>
+</head>
+<body>
+<canvas id="entheaCanvas"></canvas>
+
+<div id="title">
+  <h1 data-text="ENTHEA ∞">ENTHEA ∞</h1>
+</div>
+
+<div id="phaseHUD">
+  <div class="ph-glyph" id="phGlyph">✦</div>
+  <div class="ph-meta"><div class="ph-name" id="phName">—</div><div class="ph-phase" id="phPhase">—</div></div>
+  <div class="ph-bar"><div class="ph-fill" id="phFill"></div></div>
+  <div class="ph-x" id="phStop" title="end trip">✕</div>
+</div>
+
+<button class="fab" id="infoBtn" title="the science (i)">𝒾</button>
+<button class="fab" id="burger" title="toggle panel (h)">☰</button>
+
+<div id="panel">
+  <div id="panelCollapse" title="collapse · H">‹</div>
+  <div class="group">
+    <div class="label" style="color:var(--accent2)">✦ ASCENSION <span class="val" id="ascV">0.00</span></div>
+    <input type="range" id="asc" min="0" max="1" step="0.001" value="0">
+    <div class="label" style="margin-top:9px">chaos · self-mutate <span class="val" id="chaosV">0.30</span></div>
+    <input type="range" id="chaos" min="0" max="1" step="0.01" value="0.3">
+  </div>
+  <div class="group" id="flipsGroup" style="display:none">
+    <div class="label">🜄 FLIPS · stacked entheogens</div>
+    <div class="subs" id="flips"></div>
+    <div class="subdesc" id="flipDesc">stack the sacraments — candy · hippie · kitty · jedi · trinity…</div>
+  </div>
+  <div class="group">
+    <div class="label">substance emulation <span class="val" id="subInfoBtn" style="cursor:pointer">𝒾 about</span></div>
+    <div class="subs" id="subs"></div>
+    <div class="subdesc" id="subDesc">pick a substance to load its visual signature — or stay in manual mode</div>
+    <button class="tripbtn" id="tripBtn">▶ begin trip arc</button>
+  </div>
+  <div class="group">
+    <div class="label">audio · music visualizer</div>
+    <div class="pills" id="audioSrc">
+      <div class="pill active" data-src="mic">♪ mic · room</div>
+      <div class="pill" data-src="file">📁 file · track</div>
+      <div class="pill" data-src="system">▣ browser tab</div>
+    </div>
+    <input type="file" id="audioFile" accept="audio/*" style="display:none">
+    <select id="audioDev" class="audsel" title="audio input device"></select>
+    <div id="audioHelp" class="audstat" style="cursor:pointer;color:var(--accent2);margin-top:6px">🔊 capture ALL machine audio (macOS) →</div>
+    <div class="toggles" style="margin-top:7px">
+      <div class="tg" id="tgAudio"><span>♫ listen (local only)</span><div class="sw"></div></div>
+      <div class="tg" id="tgTempo"><span id="tempoTxt">⟳ lock flicker to tempo</span><div class="sw"></div></div>
+      <div class="tg" id="tgChoreo"><span>✦ choreography · blooms + split</span><div class="sw"></div></div>
+      <div class="tg" id="tgEntrain"><span>◉ entrainment drone (plays sound)</span><div class="sw"></div></div>
+    </div>
+    <div id="audioStatus" class="audstat"></div>
+    <div class="label" style="margin-top:10px">mic spectrum <span class="val">how it hears you</span></div>
+    <div id="audioMeter"></div>
+    <div id="specLegend"></div>
+    <div class="label" style="margin-top:11px">mic sensitivity <span class="val" id="audSens">1.20</span></div>
+    <input type="range" id="asens" min="0.2" max="4" step="0.05" value="1.2">
+    <div class="label" style="margin-top:10px">reactivity <span class="val" id="audReact">0.60</span></div>
+    <input type="range" id="areact" min="0" max="1" step="0.01" value="0.6">
+    <div class="label" style="margin-top:10px">drone volume <span class="val" id="aevolV">0.12</span></div>
+    <input type="range" id="aevol" min="0" max="0.4" step="0.01" value="0.12">
+  </div>
+
+  <div class="group">
+    <div class="label">visionary state</div>
+    <div class="modes" id="modes"></div>
+  </div>
+
+  <div class="group">
+    <div class="label">dose · cortical gain <span class="val" id="doseV">0.72</span></div>
+    <input type="range" id="dose" min="0" max="1" step="0.001" value="0.72">
+  </div>
+  <div class="group">
+    <div class="label">tempo <span class="val" id="speedV">1.00</span></div>
+    <input type="range" id="speed" min="0" max="3" step="0.01" value="1">
+  </div>
+  <div class="group">
+    <div class="label">complexity · wavenumber <span class="val" id="cplxV">0.55</span></div>
+    <input type="range" id="cplx" min="0" max="1" step="0.001" value="0.55">
+  </div>
+  <div class="group">
+    <div class="label">symmetry order <span class="val" id="symV">6</span></div>
+    <input type="range" id="sym" min="2" max="16" step="1" value="6">
+  </div>
+  <div class="group">
+    <div class="label">persistence · trails <span class="val" id="trailV">0.35</span></div>
+    <input type="range" id="trail" min="0" max="0.97" step="0.001" value="0.35">
+  </div>
+
+  <div class="group">
+    <div class="label">form constant · planform</div>
+    <div class="pills" id="planforms"></div>
+  </div>
+  <div class="group">
+    <div class="label">▦ wallpaper lens · plane symmetry group</div>
+    <div class="pills" id="wallpapers"></div>
+    <div class="label" style="margin-top:11px">lattice density <span class="val" id="wallScaleV">3.0</span></div>
+    <input type="range" id="wallScale" min="1" max="9" step="0.1" value="3">
+  </div>
+  <div class="group">
+    <div class="label">flicker drive <span class="val"><span id="fhzV">10</span> Hz</span></div>
+    <input type="range" id="fhz" min="4" max="24" step="0.5" value="10">
+  </div>
+
+  <div class="group">
+    <div class="label">palette · OKLab perceptual</div>
+    <div class="pills" id="palettes"></div>
+    <div class="label" style="margin-top:11px">tone · depth <span class="val" id="toneV">0.35</span></div>
+    <input type="range" id="tone" min="0" max="1" step="0.01" value="0.35">
+  </div>
+
+  <div class="group">
+    <div class="label">rites</div>
+    <div class="toggles">
+      <div class="tg" id="tgFlicker"><span>flicker ✺ ~10 Hz drive</span><div class="sw"></div></div>
+      <div class="tg" id="tgJourney"><span>autopilot ✦ self-driving VJ (A)</span><div class="sw"></div></div>
+      <div class="tg" id="tgBreath"><span>breath pacer ✦ 4·4·4·4</span><div class="sw"></div></div>
+      <div class="tg" id="tgMouse"><span>gaze warp ✧ cursor pull</span><div class="sw"></div></div>
+      <div class="tg" id="tgRay"><span>3D raymarch ⬡ hyperspace depth</span><div class="sw"></div></div>
+      <div class="tg" id="tgMath"><span>∑ math HUD · show the equations (=)</span><div class="sw"></div></div>
+      <div class="tg" id="tgDrop"><span>💥 drop detection · effect arsenal (D)</span><div class="sw"></div></div>
+      <div class="tg" id="tgScope"><span>♒ scope · live waveform trace (V)</span><div class="sw"></div></div>
+      <div class="tg" id="tgCine"><span>✦ cinematic FX · streaks · god-rays · halation</span><div class="sw"></div></div>
+      <div class="tg" id="tgTrans"><span>⇄ scene transitions · cinematic crossfades</span><div class="sw"></div></div>
+    </div>
+  </div>
+  <div class="group">
+    <div class="label">💥 drop effect <span class="val" id="dropFxHint">AUTO · D to fire</span></div>
+    <div class="pills" id="dropfx"></div>
+  </div>
+  <div class="group">
+    <div class="label">scenes · snapshots <span class="val" id="sceneHint">click=save/recall · ⇧=clear</span></div>
+    <div class="scenes" id="scenes"></div>
+  </div>
+  <div class="group">
+    <div class="label">midi controller <span class="val" id="midiStat">off</span></div>
+    <div class="toggles">
+      <div class="tg" id="tgMidi"><span>⌁ enable MIDI</span><div class="sw"></div></div>
+      <div class="tg" id="tgMidiLearn"><span>◎ learn · click slider, twist knob</span><div class="sw"></div></div>
+    </div>
+  </div>
+  <div class="group">
+    <div class="label">vessel</div>
+    <div class="pills">
+      <div class="pill" id="btnReset">↺ reseed</div>
+      <div class="pill" id="btnShot">▼ capture</div>
+      <div class="pill" id="btnImage">▣ image</div>
+      <div class="pill" id="btnRec">◉ rec</div>
+      <div class="pill" id="btnFull">⛶ fullscreen</div>
+    </div>
+    <input type="file" id="imgFile" accept="image/*" style="display:none">
+  </div>
+</div>
+
+<div id="edge" title="hover to peek · click to pin open"></div>
+
+<div id="mathHUD"></div>
+
+<div id="hint">
+  <b>space</b> cycle · <b>A</b> autopilot · <b>=</b> math · <b>T</b> trip · <b>K</b> flicker · <b>M</b> mic · <b>↑↓</b> dose · <b>F</b> full · <b>𝒾</b> science · <b>↑↑↓↓←→←→BA</b> 🜄
+</div>
+
+<div id="breath"><div id="breathRing"><div id="breathTxt">breathe in</div></div></div>
+
+<div id="science"><div class="card" id="scienceCard"></div></div>
+
+<div id="fatal"><div id="fatalBox" style="max-width:640px;text-align:left;padding:20px"></div></div>
+<div id="bootStatus" style="position:fixed;top:8px;right:8px;z-index:30;font-family:monospace;font-size:11px;color:#62e6c9;background:rgba(0,0,0,.85);padding:6px 10px;border-radius:6px;pointer-events:none;display:block">Step 1/4: Starting ENTHEA…</div>
+<div id="bootBar"><div id="bootFill"></div></div>
+
+<script src="enthea-gtx-shaders.js"></script>
+<script>
+"use strict";
+const GTX1650={MAX_DPR:1.0,SCENE_SCALE:0.72,FIELD_N:256,PCOUNT:15000,TURING_SUB:6,NEURAL_SUB:2,DEEP:true};
+/* ============================================================================
+   ENTHEA — an altered-states visual synthesizer
+   Pipeline (Bressloff–Cowan–Golubitsky–Thomas–Wiener 2001, verified):
+     Wilson–Cowan/Amari neural field  →  Turing instability  →
+     inverse Schwartz complex-log retino-cortical map  →  Klüver form constants.
+   Colour in OKLab. Flicker drive ~10 Hz. See SCIENCE.md / the 𝒾 card for cites.
+============================================================================ */
+
+const canvas = document.getElementById('entheaCanvas');
+const _inPreview=/Cursor|VS Code|Electron|vscode-webview/i.test(navigator.userAgent)||location.protocol==='vscode-webview:';
+function tryWebGL2(){
+  if(!canvas) return null;
+  const opts=[
+    {antialias:false,alpha:false,preserveDrawingBuffer:true},
+    {antialias:false,alpha:false},
+    {antialias:false,alpha:false,powerPreference:'high-performance',failIfMajorPerformanceCaveat:false},
+    {}
+  ];
+  for(const o of opts){ try{ const g=canvas.getContext('webgl2',o); if(g) return g; }catch(e){} }
+  return null;
+}
+function showWebGLHelp(){
+  const box=document.getElementById('fatalBox');
+  const previewNote=_inPreview
+    ?'<p style="color:#ffcf7a"><b>You are in Cursor/IDE preview</b> — it cannot run WebGL2. enthea-instant.html works in Edge because you opened it there. Do the same for this file.</p>'
+    :'<p>enthea-instant.html shows colors? Open <b>this file</b> the same way (right-click → Open with → Edge).</p>';
+  box.innerHTML='<h2 style="color:#fff;margin:0 0 10px">WebGL2 not available here</h2>'+previewNote+
+    '<p><b>1.</b> Right-click <code>enthea-gtx1650-deep.html</code> → Open with → <b>Microsoft Edge</b> (or run OPEN-IN-EDGE.bat)<br>'+
+    '<b>2.</b> Edge Settings → System → turn ON hardware acceleration<br>'+
+    '<b>3.</b> Windows Settings → Graphics → msedge.exe → High performance (NVIDIA GTX 1650)</p>'+
+    '<p><a href="enthea-instant.html" style="color:#62e6c9">enthea-instant.html</a> · <a href="webgl-check.html" style="color:#b48bff">webgl-check.html</a></p>';
+  document.getElementById('fatal').style.display='grid';
+  setBoot('WebGL2 FAIL — open in Edge (not Cursor)','#ff7777');
+}
+function setBoot(msg,color){
+  const st=document.getElementById('bootStatus');
+  if(!st) return;
+  st.style.display='block';
+  st.textContent=msg;
+  if(color) st.style.color=color;
+}
+function hideBoot(){
+  const st=document.getElementById('bootStatus'), bar=document.getElementById('bootBar');
+  if(bar) bar.classList.add('done');
+  if(st){ st.style.opacity='0'; st.style.transition='opacity 1s'; setTimeout(()=>{ st.style.display='none'; },1100); }
+}
+const gl=tryWebGL2();
+if(!gl){ showWebGLHelp(); throw new Error('no webgl2'); }
+const _dbg=gl.getExtension('WEBGL_debug_renderer_info');
+setBoot('Step 1/4: WebGL2 OK · '+(_dbg?gl.getParameter(_dbg.UNMASKED_RENDERER_WEBGL):'GPU'));
+/* Instant proof-of-life — colorful frame BEFORE the heavy shader compile (can take 10–30s on GTX 1650) */
+const _bootVAO=gl.createVertexArray(), _bootVBO=gl.createBuffer();
+gl.bindVertexArray(_bootVAO); gl.bindBuffer(gl.ARRAY_BUFFER,_bootVBO);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const _BOOT_VERT=`#version 300 es\nin vec2 aPos;out vec2 vUv;void main(){vUv=aPos*0.5+0.5;gl_Position=vec4(aPos,0.,1.);}`;
+const _BOOT_FS_M=`#version 300 es\nprecision mediump float;in vec2 vUv;out vec4 frag;uniform float uTime;void main(){frag=vec4(0.5+0.5*cos(vec3(0.,2.,4.)+uTime+vUv.xyx*6.),1.);}`;
+const _BOOT_FS_H=`#version 300 es\nprecision highp float;in vec2 vUv;out vec4 frag;uniform float uTime;void main(){frag=vec4(0.5+0.5*cos(vec3(0.,2.,4.)+uTime+vUv.xyx*6.),1.);}`;
+function _bootProg(){
+  const mk=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return gl.getShaderParameter(sh,gl.COMPILE_STATUS)?sh:null;};
+  const vs=mk(gl.VERTEX_SHADER,_BOOT_VERT);
+  let fs=mk(gl.FRAGMENT_SHADER,_BOOT_FS_H)||mk(gl.FRAGMENT_SHADER,_BOOT_FS_M);
+  if(!vs||!fs) return null;
+  const p=gl.createProgram(); gl.attachShader(p,vs); gl.attachShader(p,fs);
+  gl.bindAttribLocation(p,0,'aPos'); gl.linkProgram(p);
+  return gl.getProgramParameter(p,gl.LINK_STATUS)?p:null;
+}
+const _bootP=_bootProg();
+function bootDraw(){
+  if(!_bootP) return;
+  const dpr=Math.min(window.devicePixelRatio||1,GTX1650.MAX_DPR);
+  const w=Math.max(2,Math.floor((innerWidth||640)*dpr)), h=Math.max(2,Math.floor((innerHeight||480)*dpr));
+  canvas.width=w; canvas.height=h; canvas.style.width=(innerWidth||640)+'px'; canvas.style.height=(innerHeight||480)+'px';
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,w,h);
+  gl.useProgram(_bootP); gl.uniform1f(gl.getUniformLocation(_bootP,'uTime'),performance.now()*0.001);
+  gl.bindVertexArray(_bootVAO); gl.drawArrays(gl.TRIANGLES,0,3);
+}
+let _bootRunning=true;
+(function bootAnim(){ bootDraw(); if(_bootRunning) requestAnimationFrame(bootAnim); })();
+setBoot('Step 2/4: Deep build — 29 split shaders (20–40s compile on GTX 1650)');
+
+/* ---------- modes ---------- */
+const MODES = [
+  { id:'form', name:'FORM CONSTANTS', sub:'Klüver · Bressloff–Cowan',
+    title:'Klüver Form Constants', tag:'inverse retino-cortical map of cortical plane waves',
+    body:[
+      "Klüver (1928) reduced geometric hallucinations to <b>four form constants</b>: tunnels/funnels, spirals, lattices/honeycombs, and cobwebs — seen under psychedelics, flicker, migraine, near-death.",
+      "Bressloff–Cowan–Golubitsky–Thomas–Wiener (2001) showed the retina→V1 map is ~a <b>complex logarithm</b>. A simple stripe in cortex, run <i>backward</i> through that map, becomes a form constant: radial stripes → tunnels, angular → fans, oblique → spirals, superposed → honeycomb.",
+      "This mode synthesises the cortical plane-wave <b>planforms</b> and inverse-maps them through Schwartz's transform (w0=0.087, ε=0.051) with realistic foveal magnification. Pick the planform, or AUTO to morph."
+    ],
+    math:'cortical x = ln(1 + (ε/w0)·r),  y = θ   ·   planform → inverse map → visual field',
+    flag:"The exact even/odd planform → specific-Klüver-constant table couldn't be source-verified; rendered at the well-established form-constant level.",
+    refs:["<b>Bressloff, Cowan, Golubitsky, Thomas, Wiener</b> (2001) Phil. Trans. R. Soc. B 356:299.","<b>Klüver</b> (1966) Mescal and Mechanisms of Hallucinations."] },
+
+  { id:'neural', name:'NEURAL FIELD', sub:'Wilson–Cowan · live Turing',
+    title:'Live Cortical Neural Field', tag:'emergent — patterns are simulated, not drawn',
+    body:[
+      "This is the actual <b>substrate</b>: a Wilson–Cowan / Amari neural field integrated live on a 2D cortical grid on the GPU. Activity decays, is coupled through a <b>Mexican-hat</b> (difference-of-Gaussians: short-range excitation, long-range inhibition), and passed through a sigmoid firing rate.",
+      "Above a critical coupling the flat state goes unstable — a <b>Turing bifurcation</b> with non-zero critical wavenumber — and stripes/spots <i>spontaneously</i> emerge. <b>Dose drives cortical gain/coupling</b>, so geometry appears and sharpens as you come up (the 5-HT2A excitability mechanism).",
+      "The emergent cortical field is then inverse-mapped to the visual field — you are literally watching simulated cortex hallucinate form constants. Reseed (↺) to re-perturb."
+    ],
+    math:'∂a/∂t = −a + μ·( DoG ⊛ σ[a] ) + h ,   σ[z]=1/(1+e^{−γz})−½',
+    flag:null,
+    refs:["<b>Ermentrout & Cowan</b> (1979) Biol. Cybernetics 34:137.","<b>Coombes</b>, Neural fields (Scholarpedia).","<b>Bressloff et al.</b> (2001)."] },
+
+  { id:'turing', name:'TURING FLUX', sub:'reaction–diffusion',
+    title:'Turing Reaction–Diffusion', tag:'morphogenesis · Gray–Scott system',
+    body:[
+      "Turing's 1952 morphogenesis: two species that react and diffuse at different rates spontaneously break symmetry into spots, stripes and labyrinths — animal coats, coral, and the crawling organic textures of the come-up.",
+      "This integrates the live <b>Gray–Scott</b> system on the GPU, many steps per frame. Nothing is scripted; the pattern is an emergent PDE solution. Reseed to drop fresh perturbations.",
+    ],
+    math:'∂U/∂t = Dᵤ∇²U − UV² + f(1−U)  ·  ∂V/∂t = Dᵥ∇²V + UV² − (f+k)V',
+    flag:null,
+    refs:["<b>Turing</b> (1952) Phil. Trans. R. Soc. B 237:37.","<b>Pearson</b> (1993) Science 261:189."] },
+
+  { id:'mandala', name:'SACRED GEOM', sub:'phyllotaxis · symmetry',
+    title:'Sacred Geometry & Phyllotaxis', tag:'dihedral symmetry · golden angle',
+    body:[
+      "Mandala visuals are <b>dihedral symmetry groups</b> Dₙ — n mirrored, rotated copies tiling the field, like a kaleidoscope, rose window or yantra.",
+      "Folded through that symmetry is a real <b>phyllotaxis</b> spiral: seeds at the <b>golden angle</b> 137.507° on a Fermat spiral r=c√n — the sunflower/Fibonacci packing.",
+    ],
+    math:'ψ = 2π(1 − 1/φ) ≈ 137.507° ,  seedₙ = √n · e^{i n ψ}',
+    flag:null,
+    refs:["<b>Vogel</b> (1979) Math. Biosciences 44:179.","<b>Douady & Couder</b> (1992) PRL 68:2098."] },
+
+  { id:'flow', name:'BREATHING WALLS', sub:'domain-warped fBm',
+    title:'Domain-Warped Flow', tag:'fractal noise · the “breathing” percept',
+    body:[
+      "“The walls were breathing” is a slow, coherent spatial <b>warp</b> of texture. This synthesises it with <b>domain warping</b>: fractional Brownian motion fed back into its own coordinates, twice.",
+      "Persistence adds the <b>tracers</b> reported as serotonergic drugs slow visual temporal integration.",
+    ],
+    math:'p → fBm(p + fBm(p + fBm(p)))',
+    flag:null,
+    refs:["<b>Quílez</b>, Domain Warping.","<b>Mandelbrot</b> (1982) Fractal Geometry of Nature."] },
+
+  { id:'hyper', name:'HYPERSPACE', sub:'DMT breakthrough',
+    title:'Hyperspace / DMT Geometry', tag:'high-dose breakthrough phenomenology',
+    body:[
+      "At breakthrough, observers report being pulled through a rotating tunnel into a hyper-saturated, hyper-symmetric chamber.",
+      "This composes the grounded primitives at maximum intensity: a log-polar <b>tunnel</b> (the deepest Klüver constant) wrapped in <b>kaleidoscopic</b> symmetry with iterated fractal detail and feedback.",
+    ],
+    math:'tunnel(θ,1/r) ⊗ foldₙ(θ) ⊗ fBm  +  video feedback',
+    flag:"Phenomenological composite, not a pharmacological claim.",
+    refs:["<b>Strassman</b> (2001) DMT: The Spirit Molecule.","<b>Shanon</b> (2002) The Antipodes of the Mind."] },
+
+  { id:'hyperbolic', name:'HYPERBOLIC', sub:'negative curvature · hypothesis',
+    title:'Hyperbolic Geometry', tag:'speculative — QRI / Gomez-Emilsson hypothesis',
+    body:[
+      "A recent <b>hypothesis</b> (Qualia Research Institute) proposes that high-dose DMT geometry has <b>negative curvature</b> — hyperbolic space, where area grows exponentially, giving the impossibly-dense, ever-expanding lattices and chambers people describe.",
+      "This renders a genuine <b>Poincaré-disk tessellation</b>: circle inversions (hyperbolic isometries) tile the disk into {p,q} polygons that shrink exponentially toward the boundary, with a hyperbolic drift over time.",
+    ],
+    math:'Poincaré disk · circle inversion z ↦ c + ρ²(z−c)/|z−c|²',
+    flag:"This is an unverified theoretical hypothesis (blog-level sources), included as a frontier idea — not established science.",
+    refs:["<b>Gomez-Emilsson / QRI</b>, Hyperbolic Geometry of DMT Experiences.","(hyperbolic tiling: Schwarz triangle reflections)"] },
+
+  { id:'entoptic', name:'ENTOPTIC', sub:'visual snow · blue-field',
+    title:'Entoptic Phenomena', tag:'phosphenes · Scheerer\'s blue-field',
+    body:[
+      "Entoptic = arising within the visual system. <b>Visual snow</b> (high-frequency dither), drifting <b>phosphenes</b>, and the <b>blue-field</b> phenomenon.",
+      "Scheerer's: tiny bright dots darting along looping paths are your own <b>white blood cells</b> in retinal capillaries, transparent to blue light.",
+    ],
+    math:'snow = ξ(x,⌊t⌋) ;  corpuscles trace capillary arcs',
+    flag:null,
+    refs:["<b>Scheerer</b> (1924) blue-field entoptic phenomenon.","<b>Tyler</b>, entoptic vision."] },
+
+  { id:'quasi', name:'QUASICRYSTAL', sub:'N-fold plane waves · PRO',
+    title:'Quasicrystal Interference', tag:'aperiodic order · de Bruijn / Penrose',
+    body:[
+      "Sum N plane waves at evenly-spaced angles and you get a <b>quasiperiodic</b> pattern — ordered but never repeating, with forbidden 5/7/N-fold symmetry. The maths behind Penrose tilings and real quasicrystals (Shechtman, Nobel 2011).",
+      "Symmetry sets N; bass shifts the phase so the lattice breathes with the low end."
+    ],
+    math:'f(p) = Σ cos(p·(cosθᵢ, sinθᵢ) + φ),  θᵢ = πi/N',
+    flag:null, refs:["<b>de Bruijn</b> (1981) Penrose tilings.","<b>Shechtman et al.</b> (1984) quasicrystals."] },
+
+  { id:'cymatics', name:'CYMATICS', sub:'Chladni nodal lines · PRO',
+    title:'Cymatics / Chladni Figures', tag:'sound → standing-wave geometry',
+    body:[
+      "Vibrate a plate and sand collects on the <b>nodal lines</b> where it's still — Chladni's 1787 figures. The patterns are eigenmodes of the wave equation on a square plate.",
+      "Mids and treble push the mode numbers (n,m), so the track literally sculpts the sand. The most honest audio-viz there is."
+    ],
+    math:'cos(nπx)cos(mπy) − cos(mπx)cos(nπy) = 0  (nodal set)',
+    flag:null, refs:["<b>Chladni</b> (1787) Entdeckungen über die Theorie des Klanges.","wave-equation eigenmodes"] },
+
+  { id:'image', name:'IMAGE WARP', sub:'upload · kaleidoscope · PRO',
+    title:'Image Warp', tag:'your image → living geometry',
+    body:[
+      "Upload any image (▣ in the vessel) — album art, a flyer, a logo, a face — and it's kaleidoscoped, domain-warped, and audio-reactive. Crank <b>ASCENSION</b> to melt it into the palette.",
+      "The upload also extracts a 6-colour <b>IMAGE palette</b> you can use in any mode."
+    ],
+    math:'fold_n(image) ⊗ audio-warp ⊗ palette-melt',
+    flag:null, refs:["bring your own pixels"] },
+
+  { id:'voronoi', name:'CELLULAR', sub:'Voronoi · Worley · scales',
+    title:'Voronoi / Cellular Texture', tag:'computational geometry · scales, lattices, veins',
+    body:[
+      "Scatter feature points, and every pixel belongs to its nearest one — that's a <b>Voronoi diagram</b> (1908), the partition behind cracked mud, dragonfly wings, foam, giraffe coats and reptile <b>scales</b>.",
+      "This evaluates <b>Worley's</b> cellular basis live: <b>F1</b> (distance to the nearest point) shades each cell into a domed <b>scale</b>; <b>F2−F1</b> draws the <b>cell walls</b> — the lattice and the glowing <b>veins</b>. The <b>symmetry</b> slider swaps the distance metric — Euclidean (round), Manhattan (diamond), Chebyshev (square) — re-shaping the whole lattice; <b>bass</b> drives cell density."
+    ],
+    math:'Fₙ(p) = n-th nearest |p − feature|  ·  cells=F1, walls=F2−F1  ·  metric L²/L¹/L∞',
+    flag:null,
+    refs:["<b>Worley</b> (1996) A Cellular Texture Basis Function, SIGGRAPH.","<b>Voronoi</b> (1908); Delaunay dual."] },
+
+  { id:'phasor', name:'VINES', sub:'phasor noise · oriented flow',
+    title:'Phasor Noise', tag:'procedural signal processing · flowing filaments',
+    body:[
+      "Sum many little oriented wave packets (<b>Gabor kernels</b>), each carrying a complex <b>phase</b>, then take the <b>argument</b> of the sum and feed it to a sine. The result is coherent oriented stripes that <b>never lose contrast</b> — fingerprints, wood grain, dunes, and creeping <b>vines</b>.",
+      "An <b>fBm orientation field</b> bends the filaments so they flow and branch like growth; <b>complexity</b> sets frequency, and <b>mids / treble</b> push frequency and twist so the vines crawl with the music."
+    ],
+    math:'φ(p)=arg Σᵢ wᵢ·e^{i(2πF·(p·dᵢ)+ϕᵢ)} ;  I = ½+½ sin φ',
+    flag:"Real-time approximation of phasor noise (kernel sum per pixel), not the full spectral construction.",
+    refs:["<b>Tricard et al.</b> (2019) Procedural Phasor Noise, SIGGRAPH.","<b>Lagae et al.</b> (2009) Gabor noise."] },
+
+  { id:'lizard', name:'DRAGONSCALES', sub:'living cellular automaton',
+    title:'Lizard-Scale Automaton', tag:'the literal math of reptile skin',
+    body:[
+      "Milinkovitch's lab proved the ocellated lizard's skin is a <b>living cellular automaton</b>: each hexagonal <b>scale</b> flips between green and black depending on its neighbours, settling into a <b>labyrinth</b> — the discrete form of a reaction-diffusion (Turing) system.",
+      "This runs that automaton live on the GPU — a <b>discrete Turing</b> rule (short-range agreement, long-range opposition, with stochastic flips) — then paints each <b>hexagonal scale</b> by its state, domed and beveled. <b>Dose</b> sets how fast the skin settles; reseed (↺) to regrow it."
+    ],
+    math:'sₜ₊₁ = step( Σ_near s − w·Σ_far s )  on a hex lattice  (discrete Turing / Young model)',
+    flag:"Discrete-Turing realization of the mechanism; the published model is a stochastic von Neumann CA on real scales.",
+    refs:["<b>Manukyan, Montandon, Fofonjka, Smirnov, Milinkovitch</b> (2017) Nature 544:173.","<b>Kondo & Miura</b> (2010) Science 329:1616."] },
+
+  { id:'waveform', name:'WAVEFORM', sub:'oscilloscope · vectorscope',
+    title:'Waveform / Vectorscope', tag:'the actual audio samples — time domain',
+    body:[
+      "Every other audio mode here reads the <b>frequency</b> domain (the FFT). This reads the <b>time</b> domain — the raw oscilloscope samples, the actual shape of the wave coming off the track.",
+      "Plotting the left channel on X and the right on Y gives a <b>vectorscope</b> (a Lissajous figure): a mono signal draws a diagonal line, a wide stereo mix opens into a flower/blob, and the phase between channels twists it live. Switch on the <b>♒ scope</b> rite to overlay the classic amplitude-vs-time trace on <i>any</i> mode, and turn on <b>choreography</b> to let the geometry ripple along the waveform itself.",
+      "Works with any source — mic, file, or <b>any captured browser tab</b> (Chrome) playing audio — since it analyses whatever audio reaches the page. (DRM players like Spotify-web mute on capture; use their desktop app + a loopback device.)"
+    ],
+    math:'x(t) = Lₜ ,  y(t) = Rₜ   (parametric scope) · trace: y = ½ + Lₜ vs time',
+    flag:"Stereo X/Y needs a stereo source; mono collapses to a line. Spotify-web tab audio is DRM-muted on capture — use the desktop app + loopback.",
+    refs:["Lissajous (1857) · analog vectorscope.","Web Audio API · AnalyserNode.getFloatTimeDomainData"] },
+
+  { id:'fractal', name:'FRACTAL', sub:'Mandelbox flythrough · 3D',
+    title:'3D Fractal Flythrough', tag:'raymarched Mandelbox — infinite self-similar architecture',
+    body:[
+      "A live <b>raymarched Mandelbox</b> you fall through forever. Each step folds space — reflect across a box (<b>box fold</b>), invert through a sphere (<b>sphere fold</b>), then scale — and iterating that fold builds endless self-similar cathedrals, lattices and alien architecture with a true distance-estimator.",
+      "The camera flies forward and rotates; <b>bass</b> morphs the fold scale so the whole structure breathes with the low end. A volumetric proximity-glow lights the near surfaces, OKLab-coloured by depth.",
+      "The kind of impossible, ever-unfolding geometry people describe at the peak — here as honest escape-time fractal math."
+    ],
+    math:'box-fold ∘ sphere-fold ∘ ·scale, iterated · DE = |z|/|dr| · sphere-traced',
+    flag:"Artistic raymarch of a Mandelbox (Lomas/fractalforums); a phenomenological evocation, not a pharmacological claim.",
+    refs:["<b>Mandelbox</b> (T. Lomas, 2010; fractalforums.com).","escape-time distance estimators · Hart et al."] },
+
+  { id:'particles', name:'PARTICLE FLOW', sub:'50k GPU particles · ABC flow',
+    title:'Particle Flow Field', tag:'50,000 GPU particles advected through a vector field',
+    body:[
+      "Fifty thousand glowing particles, advected entirely on the GPU (via <b>transform feedback</b>) through an <b>ABC flow</b> — the Arnold–Beltrami–Childress field, an exact divergence-free (incompressible) solution of Euler's equations that is famously <b>chaotic</b>. Particles stream, braid, and form turbulent filaments without ever piling up.",
+      "<b>Level</b> drives flow speed, <b>bass</b> pushes them toward you and fattens the points, and a <b>drop</b> scatters the whole swarm. Persistence trails turn the motion into long light-streaks; additive blending makes the dense regions glow.",
+      "The kind of streaming, living particulate space you see behind your eyes — here as real fluid-dynamics math, 50k bodies a frame."
+    ],
+    math:'u = (A sin z + C cos y, B sin x + A cos z, C sin y + B cos x) · ∇·u = 0',
+    flag:null,
+    refs:["<b>Arnold</b> (1965); <b>Childress</b> (1970) — ABC flow.","Dombre et al. (1986) JFM 167:353 — chaotic streamlines."] },
+
+  { id:'weier', name:'WEIER WELLS', sub:'elliptic ℘ · complex crystal',
+    title:'Weierstrass Wells', tag:'domain-colouring of the ℘ elliptic function',
+    body:[
+      "Genuine <b>domain colouring</b> of the <b>Weierstrass elliptic function</b> ℘(z)=1/z² + Σ[1/(z−ω)² − 1/ω²] — the canonical order-2 elliptic function. Hue = arg ℘; brightness terraces = log|℘|.",
+      "℘ has <b>one double pole and two zeros per cell</b>, so the phase genuinely <b>winds twice</b> at every lattice node — that double-wind is a theorem, not a stylistic flourish. The lattice τ shears between rectangular, oblique and near-hexagonal with the music."
+    ],
+    math:'℘(z)=1/z² + Σ_{ω≠0}[1/(z−ω)² − 1/ω²] · arg winds −2 per cell',
+    flag:"7×7 (48-term) Eisenstein truncation (faithful — summand ∝|ω|⁻²); the τ-morph is a hand-chosen visual path, not a rigorous modular flow.",
+    refs:["<b>Weierstrass</b> (1882); Whittaker & Watson §20.","<b>Wegert</b>, Visual Complex Functions (2012).","DLMF §23 (dlmf.nist.gov/23)."] },
+
+  { id:'blaschke', name:'BLASCHKE', sub:'conformal disc · arg B′ flower',
+    title:'Blaschke Rosette', tag:'phase portrait of a finite Blaschke product',
+    body:[
+      "A degree-n <b>finite Blaschke product</b> B(z)=e^{iθ}∏(z−aₖ)/(1−āₖz) — a proper holomorphic self-map of the Poincaré disc — domain-coloured live by <b>arg B′</b>, the conformal angular-velocity field (nobody colours the derivative's phase).",
+      "Real theorems honoured: arg B winds exactly <b>n</b> times, there are <b>n zeros</b> and <b>n−1 critical points</b> (a separate vortex species). The n zeros orbit by genuine disc automorphisms, so the flower rotates <b>rigidly in the hyperbolic metric</b>."
+    ],
+    math:'B(z)=e^{iθ} ∏ (z−aₖ)/(1−āₖz) · coloured by arg B′ · n−1 critical pts',
+    flag:"The loxodromic drift path and contour weights are artistic; the |B|=1 filigree is a soft thresholded band, not an exact level set.",
+    refs:["<b>Garcia, Mashreghi & Ross</b>, Finite Blaschke Products (2018).","<b>Heins</b> (1941) — n−1 critical points.","<b>Wegert</b> (2012); Beardon (1983)."] },
+
+  { id:'indra', name:'INDRA', sub:'Kleinian limit set · pearls',
+    title:"Indra's Necklace", tag:'Schottky-group fractal of tangent pearls',
+    body:[
+      "The fractal <b>limit set of a Schottky (Kleinian) group</b> of Möbius transformations — the rigorous core of Mumford–Series–Wright's <b>Indra's Pearls</b>. Four disjoint isometric circles generate a free, discrete group whose limit set is a Cantor set of infinitely-nested tangent pearls.",
+      "Computed <b>per-pixel</b> by inverse-orbit escape time, with the running derivative product turned into an analytic distance estimate that lights the necklace filament — traditionally a slow CPU orbit-plot, here real-time."
+    ],
+    math:'free group ⟨a,b⟩ of Möbius maps · g(z)=c₂+r²e^{iθ}/(z−c₁) · inverse-orbit limit set',
+    flag:"Stable four-circle (round/loxodromic) construction — we render the discrete-group interior, not the exact parabolic cusp; the distance estimate is an approximation.",
+    refs:["<b>Mumford, Series & Wright</b>, Indra's Pearls (2002).","<b>Maskit</b>, Kleinian Groups (1988); Ford (1929).","DE: Hart (1996); Quílez Apollonian shaders."] },
+
+  { id:'arnold', name:'ARNOLD', sub:"circle-map · devil's staircase",
+    title:'Arnold Tongues', tag:'mode-locking in the sine circle map',
+    body:[
+      "The <b>sine circle map</b> θ→θ+Ω−(K/2π)sin(2πθ) — the canonical model of two coupled oscillators. This renders its <b>parameter plane</b>: the winding number W locks to rationals p/q over wedge-shaped <b>Arnold tongues</b> that widen with coupling.",
+      "At the critical line K=1 the locked intervals fill measure one — a complete <b>devil's staircase</b>. Horizontal = Ω (tuned by the track), vertical = K (loudness pushes it past K=1 into overlapping chaos). The dial clicks toward the next rational tongue on each beat."
+    ],
+    math:'θₙ₊₁=θₙ+Ω−(K/2π)sin2πθₙ · W=(θ_N−θ₀)/N · tongues fill at K=1',
+    flag:"W estimated from ~30–48 iterations (high-order tongues undersampled); locking detected via near-zero |dW/dΩ|. Heaviest mode — gate detail with complexity on weak GPUs.",
+    refs:["<b>Arnol'd</b> (1961).","<b>Jensen, Bak & Bohr</b> (1984) PRL 50:1637 — complete devil's staircase.","Glass (2001); Strogatz §8.6."] },
+
+  { id:'gauss', name:'GAUSSIAN HALO', sub:'ℤ[i] prime constellation',
+    title:'Gaussian Halo', tag:'interference of the Gaussian primes',
+    body:[
+      "A constellation of the <b>Gaussian primes</b> — the primes of ℤ[i], the ring of complex integers a+bi. A Gaussian integer is prime iff its norm a²+b² is a rational prime, except on the axes where it must be a rational prime ≡ 3 (mod 4). That rule carves the famous <b>4- and 8-fold-symmetric scatter</b>.",
+      "Each prime here is a jewel ringed by an interference halo whose pitch is set by its norm, so the lattice shimmers with overlapping number-theoretic moiré. Tested live per-pixel (trial-division primality), so it's the real arithmetic, not a texture."
+    ],
+    math:'a+bi ∈ ℤ[i] prime ⇔ a²+b² prime (off-axis) · |a|+|b| prime ≡3 mod 4 (on-axis)',
+    flag:null,
+    refs:["Gauss, Disquisitiones (1832) — biquadratic residues / ℤ[i].","Hardy & Wright, Theory of Numbers §12 (Gaussian integers)."] },
+
+  { id:'defect', name:'DEFECT GAS', sub:'excitable spiral waves',
+    title:'Defect Gas', tag:'analytic spiral waves around topological defects',
+    body:[
+      "A gas of <b>topological phase defects</b> (vortices of charge ±1) built analytically: the phase field is θ = Σ qₖ·arg(z−cₖ), so each defect is a true ±1 singularity. Rendering cos(θ + radial − t) winds <b>rotating spiral waves</b> around every defect — the signature of <b>excitable media</b> (Belousov–Zhabotinsky reaction, cardiac tissue).",
+      "The defects wander, the spirals interact and annihilate, and the wavefronts sharpen into crisp travelling pulses. All closed-form — no reaction-diffusion sim required."
+    ],
+    math:'θ(p)=Σ qₖ·arg(p−cₖ),  qₖ=±1 · wave = cos(θ + k·prox − ωt)',
+    flag:"Analytic evocation of excitable-media spiral waves — the real BZ/FitzHugh-Nagumo system is a PDE; this reproduces the phase-singularity geometry, not the chemistry.",
+    refs:["Winfree (1972) Science 175:634 — spiral waves / rotors.","Mermin (1979) Rev. Mod. Phys. 51:591 — topological defects.","Belousov-Zhabotinsky reaction."] },
+
+  { id:'pentagrid', name:'PENTAGRID LOOM', sub:'de Bruijn · Penrose dual',
+    title:'Pentagrid Loom', tag:'aperiodic 5-fold order via the multigrid method',
+    body:[
+      "<b>de Bruijn's pentagrid</b>: five families of equally-spaced parallel lines at 72° — and its dual is exactly the <b>Penrose tiling</b>. Five integer indices Kⱼ=⌊p·eⱼ+γⱼ⌋ name each cell; their sum mod 5 picks the rhombus class, woven here into glowing threads over flat-shaded aperiodic cells.",
+      "With the offset sum γⱼ ≠ 0 it's genuinely Penrose (forbidden 5-fold symmetry, never repeating) — distinct from our plane-wave QUASICRYSTAL: this is the actual tiling/multigrid construction, not a smooth interference field."
+    ],
+    math:'Kⱼ = ⌊p·eⱼ + γⱼ⌋, eⱼ = (cos 2πj/5, sin 2πj/5) · dual ⇒ Penrose rhombi',
+    flag:null,
+    refs:["<b>de Bruijn</b> (1981) Indag. Math. 43:39 — pentagrid / algebraic Penrose.","Penrose (1974); Grünbaum & Shephard, Tilings and Patterns."] },
+
+  { id:'orbital', name:'ATOMIC BEAT', sub:'hydrogen ψ · quantum slosh',
+    title:'Quantum Orbitals', tag:'a beating superposition of hydrogen eigenstates',
+    body:[
+      "A planar slice through a <b>hydrogenic probability cloud</b> ψ_nlm = R_nl(r)·Y_lm(θ): exact closed-form associated Legendre Pₗ⁰ angular parts and the real radial form R ∝ ρˡ Lₙ₋ₗ₋₁^{2l+1}(ρ) e^{−ρ/2}. Hue = arg ψ, brightness = |ψ|², with nodal surfaces carved dark.",
+      "Two stationary states are <b>superposed with a time-evolving relative phase</b>, so the cross term Re(ψ_A*ψ_B)cos(ωt) makes |ψ|² physically <b>slosh and rotate</b> — a real quantum beat, driven here by the bass. uSym raises the orbital number l (more lobes), uCplx adds shells/nodes."
+    ],
+    math:'ψ = R_nl(r) Pₗ⁰(cosθ) · |a ψ_A + e^{iωt} b ψ_B|² (the beat cross-term)',
+    flag:"A 2D φ=0 cut of real hydrogen eigenstates; the audio→ω coupling is artistic, not a physical energy gap.",
+    refs:["Griffiths & Schroeter, Intro to QM 3e, Ch. 4.","DLMF §14 (Legendre), §18 (Laguerre).","Bransden & Joachain — dipole oscillations."] },
+
+  { id:'denom', name:'DENOM DESCENT', sub:'modular Farey tessellation',
+    title:'Denominator Descent', tag:'the modular group tiling — Stern-Brocot / Farey',
+    body:[
+      "Every point of the upper half-plane is reduced by the <b>modular group</b> PSL(2,ℤ)=⟨T:z→z+1, S:z→−1/z⟩ to the fundamental domain. The number of S-inversions is the point's <b>continued-fraction depth</b> — the descent down the <b>Stern-Brocot tree</b> — and the tile walls fan into tangent arcs to <b>every rational</b> on the real axis (the Farey structure).",
+      "It's the Dedekind tessellation: the deep number theory of rationals drawn as a self-similar hyperbolic mosaic. Depth colours the cells; flux lights the Farey arcs."
+    ],
+    math:'PSL(2,ℤ)=⟨T,S⟩ · reduce z→fundamental domain · depth = continued-fraction length',
+    flag:null,
+    refs:["Stern (1858) / Brocot (1861) — the Stern-Brocot tree.","Series (1985) 'The modular surface and continued fractions', J. LMS.","Hardy & Wright §3 (Farey)."] },
+
+  { id:'wave', name:'WAVE CRYSTAL', sub:'sine-Gordon breather lattice',
+    title:'Wave Crystal', tag:'a lattice of oscillating solitons',
+    body:[
+      "The <b>sine-Gordon equation</b> u_tt − u_xx + sin u = 0 has exact <b>breathers</b> — solitons that stay localized while pulsing: u = 4·arctan[ (κ/ω)·sin(ωt) / cosh(κx) ], with κ=√(1−ω²). Here a whole <b>lattice of breathers</b> beats in place, each knot of energy breathing on its own phase.",
+      "ω (the breather frequency) rides the bass, so the crystal pulses with the low end; the cores flash on the beat. Pure integrable-soliton math — distinct from standing-wave cymatics or plane-wave interference."
+    ],
+    math:'u(x,t)=4·arctan[ (κ/ω) sin ωt / cosh κx ], κ=√(1−ω²) · tiled lattice',
+    flag:"A lattice of the exact 1D breather profile tiled per cell — an evocation of a breather crystal, not an exact 2D sine-Gordon solution.",
+    refs:["Ablowitz et al. (1973) — sine-Gordon solitons.","Lamb, Elements of Soliton Theory (1980).","Dauxois & Peyrard, Physics of Solitons (2006)."] },
+
+  { id:'phase', name:'PHASE PORTAL', sub:'continued-fraction field',
+    title:'Phase Portal', tag:'domain-coloured phase of a continued-fraction map',
+    body:[
+      "Domain-colouring of the phase arg f(z) of a meromorphic function built as a finite <b>continued fraction</b> f = b₁ + a₂/(b₂ + a₃/(b₃ + …)), evaluated by the Wallis tail-up recurrence. Because the partial denominators depend on z, f is a genuine rational function with <b>zeros and poles</b> that render as counter-rotating rainbow pinwheels.",
+      "Iso-modulus shells telescope in and out; the music drifts the dₖ so the singularities migrate, collide and annihilate on the beat. A workflow-invented mode."
+    ],
+    math:'f(z)=b₁+a₂/(b₂+a₃/(b₃+…+a_N/b_N)),  bₖ=z·cₖ+dₖ(t) · hue=arg f',
+    flag:"The continued-fraction coefficients & their audio drift are an artistic construction; the phase portrait itself is exact.",
+    refs:["<b>Wegert</b> (2012), Visual Complex Functions.","Wegert & Semmler (2011) — phase plots.","Wallis (1656) — continued fractions."] },
+
+  { id:'vortex', name:'VORTEX FIELD', sub:'Abrikosov vortex lattice',
+    title:'Vortex Condensate', tag:'quantized vortices in a superfluid order parameter',
+    body:[
+      "An <b>Abrikosov lattice</b> — the triangular array of <b>quantized vortices</b> that forms in a rotating Bose–Einstein condensate or a type-II superconductor in a magnetic field. Each vortex carries one unit of circulation (a +1 phase winding) and the order parameter's amplitude |ψ| vanishes at its core.",
+      "Here the condensate glows between a hexagonal lattice of dark vortex cores, phase fringes interfere across it, and the cores glint on the beat. A workflow-invented mode."
+    ],
+    math:'ψ ~ ∏ₖ (z−vₖ) on a triangular lattice · arg ψ winds +1/core · |ψ|→0 at cores',
+    flag:"Evokes the Abrikosov lattice from a finite vortex neighbourhood (∏ tanh amplitude, Σ arg phase) — not a solved Gross–Pitaevskii ground state.",
+    refs:["<b>Abrikosov</b> (1957) — vortex lattice (Nobel 2003).","Tkachenko (1966) — vortex-lattice modes.","Pethick & Smith, BEC in Dilute Gases (2008)."] },
+];
+
+const PALETTES = ['SPECTRAL','CHAKRA','EMBER','OCEAN','VIOLET GOLD','DMT','NOIR','NEBULA','INFRARED','IMAGE'];
+const PLANFORMS = ['AUTO','TUNNEL','SPIRAL','LATTICE'];
+const WALLPAPERS = ['OFF','RECT · pmm','SQUARE · p4m','HEX · p6m','PINWHEEL · p6'];
+const DROP_FX = [   // the drop arsenal — fired on the drop (AUTO picks a fresh one each time)
+  {name:'WORMHOLE',glyph:'🌀'},   {name:'SUPERNOVA',glyph:'☀'},     {name:'KALEIDO SHATTER',glyph:'🔷'},
+  {name:'NEGATIVE',glyph:'🌗'},    {name:'ZOOM PUNCH',glyph:'🎯'},    {name:'GLITCH',glyph:'📺'},
+  {name:'SHOCKWAVE',glyph:'💥'},   {name:'MANDALA BURST',glyph:'✺'},  {name:'TIME ECHO',glyph:'🕰'} ];
+
+/* mode index: 0 form · 1 neural · 2 turing · 3 mandala · 4 flow · 5 hyper · 6 hyperbolic · 7 entoptic */
+const DEFAULT_FX = {
+  satBase:1.0, satGain:0.7, chromaBase:0.0, chromaGain:1.4, grainBase:0.02, grainGain:0.10,
+  feedGain:0.5, zoom:0.012, rot:1.0, hue:0.0, hueRate:0.0,
+  pulse:0.0, pulseRate:6.0, shear:0.0, voidness:0.0,
+};
+
+/* ---------- substance emulation (phenomenological; see 𝒾 about) ---------- */
+const SAFE_GENERIC = 'Simulator only — visual phenomenology, not dosing, sourcing, or medical advice.';
+const SUBSTANCES = [
+  { id:'lsd', name:'LSD', glyph:'⚡', klass:'lysergamide', duration:'8–12 h',
+    mode:0, palette:0, dose:0.70, speed:1.0, cplx:0.70, sym:6, trail:0.55,
+    fx:{satBase:1.1,satGain:1.0,chromaGain:1.8,grainBase:0.015,hueRate:0.03,feedGain:0.6},
+    arc:{dur:240,up:0.25,plat:0.5,comeupMode:4},
+    sig:'Bright, crisp, electric geometry with strong colour enhancement and persistent tracers. Lattices and spirals (form constants) sharpen as it climbs; everything drifts with high clarity.',
+    safe:SAFE_GENERIC+' Classic psychedelic — set & setting dominate the real experience.',
+    refs:['Form constants · Bressloff et al. 2001','PsychonautWiki SEI — visual geometry'] },
+
+  { id:'psilo', name:'PSILOCYBIN', glyph:'🍄', klass:'tryptamine · mushrooms', duration:'4–6 h',
+    mode:4, palette:1, dose:0.60, speed:0.8, cplx:0.60, sym:5, trail:0.40,
+    fx:{satGain:0.6,hueRate:0.02,pulse:0.14,pulseRate:1.2,grainBase:0.03},
+    arc:{dur:200,up:0.30,plat:0.4,comeupMode:2},
+    sig:'Organic, breathing, melting surfaces; warm flowing textures that morph and wander. Softer and more “natural” than LSD. The come-up crawls in through live reaction-diffusion (TURING) before settling into the breathing walls.',
+    safe:SAFE_GENERIC, refs:['Domain-warped fBm','Kondo & Miura (2010) — biological RD patterns','5D-ASC · Studerus & Dittrich'] },
+
+  { id:'dmt', name:'DMT', glyph:'🌀', klass:'tryptamine · breakthrough', duration:'5–20 min',
+    mode:6, palette:5, dose:0.95, speed:1.6, cplx:0.95, sym:7, trail:0.60,
+    fx:{satBase:1.2,satGain:0.6,chromaGain:2.2,hueRate:0.08,feedGain:0.7,pulse:0.10,pulseRate:8,zoom:0.018},
+    arc:{dur:70,up:0.08,plat:0.35,comeupMode:0},
+    sig:'Near-instant breakthrough into a hyper-saturated, hyper-symmetric, fractally dense chamber — here the speculative hyperbolic geometry. Kaleidoscopic lattices and the “chrysanthemum”.',
+    safe:SAFE_GENERIC, refs:['Strassman (2001)','QRI hyperbolic hypothesis (speculative)'] },
+
+  { id:'mescaline', name:'MESCALINE', glyph:'🌵', klass:'phenethylamine · cactus', duration:'8–14 h',
+    mode:1, palette:1, dose:0.65, speed:0.6, cplx:0.55, sym:6, trail:0.45,
+    fx:{satGain:0.9,hueRate:0.015,grainBase:0.03},
+    arc:{dur:260,up:0.25,plat:0.5,comeupMode:0},
+    sig:'The substance Klüver studied. Slow, saturated lattices and honeycombs — the cleanest form constants — here driven by the live neural-field substrate over a long, stately arc.',
+    safe:SAFE_GENERIC, refs:['Klüver (1966)','Ermentrout & Cowan (1979)'] },
+
+  { id:'aya', name:'AYAHUASCA', glyph:'🐍', klass:'oral DMT + MAOI', duration:'4–6 h',
+    mode:12, palette:4, dose:0.85, speed:0.85, cplx:0.85, sym:8, trail:0.55,
+    fx:{satGain:0.7,hueRate:0.04,voidness:0.18,feedGain:0.6},
+    arc:{dur:300,up:0.35,plat:0.4,comeupMode:4},
+    sig:'DMT made oral by an MAOI: a slow, deep build into the serpentine, vine-like, often nocturnal geometry ayahuasqueros consistently report — mapped to the flowing oriented filaments of the VINES (phasor) mode. Immersive, narrative, deeply saturated.',
+    safe:SAFE_GENERIC+' MAOI interactions are a serious real-world concern.',
+    refs:['Shanon (2002) The Antipodes of the Mind — serpentine/vine motifs','Strassman (2001)'] },
+
+  { id:'2cb', name:'2C-B', glyph:'🦋', klass:'phenethylamine', duration:'4–6 h',
+    mode:8, palette:0, dose:0.60, speed:1.2, cplx:0.60, sym:8, trail:0.45,
+    fx:{satBase:1.15,satGain:0.8,chromaGain:1.6,hueRate:0.05,pulse:0.12,pulseRate:3},
+    arc:{dur:150,up:0.20,plat:0.45,comeupMode:4},
+    sig:'Bright, neon, almost cartoonish patterning with crisp, fast, "designed"-looking moving geometry — mapped to the sharp N-fold neon interference of the QUASICRYSTAL mode. More engineered and playful than the classic tryptamines.',
+    safe:SAFE_GENERIC, refs:['PsychonautWiki 2C-B SEI — vivid geometric','Shulgin & Shulgin, PiHKAL'] },
+
+  { id:'ket', name:'KETAMINE', glyph:'🕳', klass:'dissociative', duration:'45–90 min',
+    mode:5, palette:3, dose:0.70, speed:0.5, cplx:0.40, sym:6, trail:0.65,
+    fx:{satBase:0.55,satGain:0.25,chromaGain:0.6,hueRate:0.005,voidness:0.55,feedGain:0.7,zoom:0.022,pulse:0.06,pulseRate:1.5},
+    arc:{dur:120,up:0.20,plat:0.5,comeupMode:4},
+    sig:'Dissociative, not colourful: depth, drift, and the inward pull of the “k-hole” tunnel. Colour washes out toward a void as body-sense recedes.',
+    safe:SAFE_GENERIC+' Dissociatives carry distinct risks (bladder, dependence).',
+    refs:['Dissociative phenomenology','PsychonautWiki SEI'] },
+
+  { id:'salvia', name:'SALVIA', glyph:'🌿', klass:'κ-opioid · atypical', duration:'5–20 min',
+    mode:3, palette:2, dose:0.85, speed:1.3, cplx:0.70, sym:4, trail:0.40,
+    fx:{satBase:0.9,satGain:0.5,shear:0.9,rot:7.0,voidness:0.2,pulse:0.2,pulseRate:4},
+    arc:{dur:80,up:0.05,plat:0.25,comeupMode:3},
+    sig:'Atypical and alien: reality seems to tear into sheets and membranes, with a strong rotational force pulling sideways. Intense, fast, and brief.',
+    safe:SAFE_GENERIC+' Notoriously disorienting — a sober sitter is commonly advised.',
+    refs:['Salvinorin-A / κ-opioid','Siebert phenomenology'] },
+
+  { id:'mdma', name:'MDMA', glyph:'💗', klass:'empathogen', duration:'3–5 h',
+    mode:4, palette:1, dose:0.40, speed:0.7, cplx:0.35, sym:6, trail:0.35,
+    fx:{satBase:1.2,satGain:0.5,chromaGain:0.8,grainBase:0.015,hueRate:0.02,pulse:0.10,pulseRate:1.0},
+    arc:{dur:180,up:0.25,plat:0.5,comeupMode:4},
+    sig:'Primarily an empathogen, not a hallucinogen — mostly enhancement: boosted colour and brightness, soft glow and auras, gentle drift, pulsing with the music.',
+    safe:SAFE_GENERIC+' Serotonergic; hydration & not redosing are common harm-reduction themes.',
+    refs:['Empathogen subjective-effect literature'] },
+
+  { id:'cannabis', name:'CANNABIS', glyph:'🌱', klass:'cannabinoid', duration:'1–3 h',
+    mode:4, palette:3, dose:0.30, speed:0.6, cplx:0.40, sym:6, trail:0.45,
+    fx:{satBase:1.05,satGain:0.4,grainBase:0.04,hueRate:0.01,pulse:0.05,pulseRate:0.8},
+    arc:{dur:160,up:0.30,plat:0.4,comeupMode:7},
+    sig:'Subtle: enhanced colour, slight tracers and drift, and faint closed-eye geometric patterning over a flickering entoptic field.',
+    safe:SAFE_GENERIC, refs:['PsychonautWiki SEI'] },
+
+  { id:'n2o', name:'NITROUS', glyph:'💨', klass:'dissociative gas', duration:'1–3 min',
+    mode:5, palette:4, dose:0.80, speed:1.4, cplx:0.60, sym:8, trail:0.60,
+    fx:{satBase:0.8,satGain:0.5,voidness:0.35,feedGain:0.7,zoom:0.025,pulse:0.45,pulseRate:9},
+    arc:{dur:50,up:0.12,plat:0.3,comeupMode:3},
+    sig:'Brief and rhythmic: a pulsing, throbbing “wah-wah” oscillation, tunnel-vision narrowing, and rapid fractal repetition synced to the beat of the gas.',
+    safe:SAFE_GENERIC+' Hypoxia & B12 depletion are real dissociative-gas risks.',
+    refs:['Dissociative gas phenomenology','PsychonautWiki SEI'] },
+
+  { id:'5meo', name:'5-MeO-DMT', glyph:'🌬', klass:'tryptamine · the "God molecule"', duration:'15–40 min',
+    mode:5, palette:2, dose:0.98, speed:1.6, cplx:0.42, sym:6, trail:0.62,
+    fx:{satBase:0.7,satGain:0.4,chromaGain:1.4,hueRate:0.02,feedGain:0.78,voidness:0.5,zoom:0.02,pulse:0.18,pulseRate:6},
+    arc:{dur:60,up:0.06,plat:0.4,comeupMode:5},
+    sig:'Less geometry than annihilating LIGHT — a rush toward an all-consuming white void and non-dual ego-dissolution. Form falls away into pure brightness rather than lattices; the quintessential entheogenic "white-out", evoked as a desaturating rush into white.',
+    safe:SAFE_GENERIC+' Extremely potent — the prototypical ego-death entheogen.',
+    refs:['Uthaug et al. (2019) — 5-MeO-DMT & ego-dissolution','phenomenology: the white void (largely non-visual)'] },
+
+  { id:'amanita', name:'AMANITA', glyph:'🪰', klass:'muscimol · fly agaric', duration:'4–10 h',
+    mode:26, palette:1, dose:0.60, speed:0.45, cplx:0.50, sym:6, trail:0.50,
+    fx:{satBase:1.0,satGain:0.5,hueRate:0.015,pulse:0.34,pulseRate:0.5,grainBase:0.03,feedGain:0.55},
+    arc:{dur:300,up:0.30,plat:0.45,comeupMode:4},
+    sig:'A GABAergic dream-state — NOT a 5-HT2A psychedelic. Wavy "breathing" distortions and Alice-in-Wonderland macropsia/micropsia (things swelling and shrinking), mapped to the slowly pulsing soliton lattice of WAVE CRYSTAL.',
+    safe:SAFE_GENERIC+' Contains ibotenic acid; unpredictable and unlike the classic psychedelics.',
+    refs:['Michelot & Melendez-Howell (2003) — Amanita muscaria / muscimol','PsychonautWiki — macropsia / micropsia'] },
+
+  { id:'iboga', name:'IBOGAINE', glyph:'🌳', klass:'oneirogen · Tabernanthe iboga', duration:'24–36 h',
+    mode:4, palette:7, dose:0.55, speed:0.38, cplx:0.50, sym:6, trail:0.60,
+    fx:{satBase:0.85,satGain:0.4,hueRate:0.02,voidness:0.28,feedGain:0.62,grainBase:0.03},
+    arc:{dur:420,up:0.35,plat:0.45,comeupMode:1},
+    sig:'An oneirogen: it induces a long, dark, waking-dream "panoramic life-review" — more autobiographical movie than abstract geometry. Evoked as a slow, deep, nocturnal flow. The Bwiti sacrament.',
+    safe:SAFE_GENERIC+' Real cardiac (QT-prolongation) risk — genuinely dangerous; used under medical supervision.',
+    refs:['Alper (2001) — ibogaine pharmacology','Bwiti ethnobotany; oneirogen phenomenology'] },
+];
+
+/* ---------- state ---------- */
+const S = {
+  mode:0, dose:0.72, speed:1.0, cplx:0.55, sym:6, trail:0.35,
+  palette:0, planform:0, flicker:false, fhz:10.0,
+  journey:false, breath:false, mouse:false,
+  mx:0.5, my:0.5, time:0, last:performance.now()/1000, reseed:2,
+  fx:{...DEFAULT_FX}, substance:null, trip:null,
+  fxDose:0.72, audio:{on:false, source:'mic', react:0.6, sens:1.2, level:0, bass:0, mid:0, treble:0, beat:0, centroid:0, flux:0, tempoLock:false, bpm:0,
+    sub:0, lowmid:0, highmid:0, air:0, deviceId:'', build:0, dropEnv:0, crest:0, zcr:0, dropMode:0, _lastDropFx:-1},
+  ray:false, choreo:true, entrain:false, entrainVol:0.12, tone:0.35,
+  asc:0.0, chaos:0.3, flips:false, flip:null, rec:null, math:false, midi:false, midiLearn:false, drop:true, dropFxSel:0, wall:0, wallScale:3.0, scope:false, cine:false, trans:true, transEnv:0, transMode:0, timeline:null, _fps:60, // PRO
+  imgPal:[[0.45,0.25,0.75],[0.30,0.55,0.70],[0.20,0.70,0.55],[0.78,0.42,0.62],[0.88,0.74,0.38],[0.28,0.18,0.42]],
+};
+
+/* ============================== SHADERS (split — see enthea-gtx-shaders.js) ============================== */
+setBoot('Step 2/4: Split shaders loaded — building pipeline…');
+const VERT = `#version 300 es
+in vec2 aPos; out vec2 vUv;
+void main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.,1.); }`;
+/* ============================== GL PLUMBING (ROBUST — never hard-bricks) ============================== */
+const FALLBACK_FS = `#version 300 es
+precision mediump float; in vec2 vUv; out vec4 frag;
+uniform float uTime; void main(){ vec2 uv=vUv; float t=uTime*0.3;
+  vec3 col = 0.5 + 0.5*cos(vec3(0.0,2.0,4.0) + t + uv.xyx*6.0);
+  frag=vec4(col,1.0);
+}`;
+
+/* GTX 1650 Lite — single-pass renderer (full shaders exceed GPU compile limits) */
+const GTX_LITE_FS = `#version 300 es
+precision mediump float;
+uniform vec2 uRes; uniform float uTime,uDose,uSpeed,uCplx,uSym,uTrail;
+uniform int uMode,uPalette; uniform vec2 uMouse;
+in vec2 vUv; out vec4 frag;
+#define TAU 6.28318530718
+float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
+vec3 PAL(float t,int pal){
+  t=fract(t);
+  if(pal==1) return 0.5+0.5*cos(TAU*(t+vec3(0.0,0.33,0.67)));
+  if(pal==2) return mix(vec3(0.05,0.0,0.12), vec3(1.0,0.45,0.75), t);
+  if(pal==3) return mix(vec3(0.0,0.05,0.15), vec3(0.2,0.95,0.85), t);
+  return 0.55+0.45*cos(TAU*(t+vec3(0.05,0.25,0.55)));
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-0.5*uRes)/uRes.y;
+  float t=uTime*uSpeed, r=length(uv)+1e-4, a=atan(uv.y,uv.x);
+  vec2 m=(uMouse-0.5)*vec2(uRes.x/uRes.y,1.0);
+  uv+=normalize(uv-m+1e-4)*0.08/(length(uv-m)+0.15);
+  r=length(uv); a=atan(uv.y,uv.x);
+  float sym=max(uSym,3.0);
+  float pat;
+  if(uMode==2){
+    float u=sin(uv.x*14.0+t)*sin(uv.y*14.0-t*0.7);
+    float v=cos(uv.x*11.0-t*0.5)*cos(uv.y*13.0+t*0.6);
+    pat=0.5+0.35*u+0.35*v+uDose*0.3;
+  } else if(uMode==1){
+    float stripes=sin(a*sym*2.0+r*6.0-t*1.2);
+    float spots=sin(uv.x*18.0+t)*sin(uv.y*18.0-t*0.8);
+    pat=0.5+0.4*stripes+0.25*spots;
+  } else if(uMode==5||uMode==6){
+    float tunnel=sin(sym*a-log(r+0.08)*5.0-t*2.0);
+    float kaleid=sin(floor(a*sym+0.5)*(TAU/sym)+r*4.0-t);
+    pat=mix(tunnel,kaleid,uCplx);
+  } else {
+    float rings=sin(1.0/r*2.5-t*2.5+uCplx*3.0);
+    float fans=sin(a*sym-t*0.8);
+    float honey=sin((uv.x+uv.y)*12.0+t)*sin((uv.x-uv.y)*12.0-t*0.7);
+    pat=mix(mix(rings,fans,0.5),honey,uCplx*0.7);
+  }
+  pat+=h21(uv*90.0+floor(t*3.0))*0.06*uDose;
+  vec3 col=PAL(pat*0.35+uDose*0.25+t*0.04,uPalette)*(0.55+uDose*0.65);
+  float vig=smoothstep(1.4,0.2,r*1.1); col*=mix(0.7,1.0,vig);
+  col*=1.0+0.12*sin(t*1.3+uDose*2.0);
+  frag=vec4(clamp(col,0.0,1.0),1.0);
+}`;
+
+let _shaderErr='';
+function compile(type,src,label){
+  if(!src){ _shaderErr=(label||'shader')+': empty source (VERT missing?)'; console.error('[ENTHEA]',_shaderErr); return null; }
+  const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){
+    const log=(gl.getShaderInfoLog(s)||'unknown error').replace(/\s+/g,' ').trim();
+    _shaderErr=(label?label+': ':'')+log.slice(0,220);
+    console.error('%c[ENTHEA] Shader compile error:', 'color:#f66', log);
+    return null;
+  } return s;
+}
+function program(fs,label){
+  const p=gl.createProgram();
+  const vs=compile(gl.VERTEX_SHADER,VERT,'VERT');
+  const fsShader=compile(gl.FRAGMENT_SHADER,fs,label||'FS');
+  if(!vs || !fsShader) return null;
+  gl.attachShader(p,vs); gl.attachShader(p,fsShader);
+  gl.bindAttribLocation(p,0,'aPos'); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){
+    _shaderErr=(label||'program')+' link: '+(gl.getProgramInfoLog(p)||'').slice(0,220);
+    console.error('%c[ENTHEA] Program link error:', 'color:#f66', gl.getProgramInfoLog(p));
+    return null;
+  }
+  return p;
+}
+let progField, progCompose, progPresent=null, progLite=null, useFallback=false, progSafe=null, vao=null;
+let renderMode='deep', composeCache={}, composeMode=-1, _compileBusy=false;
+let _bgCompileT0=0, _bgPhase='';
+function _elapsedSec(){ return Math.floor((performance.now()-_bgCompileT0)/1000); }
+
+function drawSafe(){
+  const p=progSafe||_bootP; if(!p) return;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.useProgram(p);
+  gl.uniform1f(gl.getUniformLocation(p,'uTime'),(S&&S.time)||performance.now()*0.001);
+  if(vao){ gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES,0,3); }
+  else { gl.bindVertexArray(_bootVAO); gl.drawArrays(gl.TRIANGLES,0,3); }
+}
+
+let composeLiteProg=null, presentLite=false;
+
+function getComposeProg(mode){
+  if(composeCache[mode+'_slim']) return composeCache[mode+'_slim'];
+  if(composeCache[mode+'_full']) return composeCache[mode+'_full'];
+  if(composeCache[mode]) return composeCache[mode];
+  if(typeof GTX_SHADERS==='undefined') return null;
+  if(GTX_SHADERS.COMPOSE_LITE){
+    if(!composeLiteProg) composeLiteProg=program(GTX_SHADERS.COMPOSE_LITE,'COMPOSE_LITE');
+    if(composeLiteProg){ composeCache[mode]=composeLiteProg; upgradeComposeInBackground(mode); return composeLiteProg; }
+  }
+  setBoot('Compiling '+MODES[mode].name+'… ('+_elapsedSec()+'s · GTX split)');
+  const src=GTX_SHADERS.COMPOSE_BY_MODE[mode];
+  let p=program(src,'COMPOSE_'+mode);
+  if(!p && GTX_SHADERS.COMPOSE_LITE){
+    setBoot('Mode '+MODES[mode].name+' heavy — lite compose fallback','#ffcf7a');
+    if(!composeLiteProg) composeLiteProg=program(GTX_SHADERS.COMPOSE_LITE,'COMPOSE_LITE');
+    p=composeLiteProg;
+  }
+  if(p) composeCache[mode]=p;
+  else setBoot('Mode compile fail: '+(_shaderErr||mode),'#ff7777');
+  return p;
+}
+
+function ensureCompose(){
+  if(composeMode===S.mode && progCompose) return progCompose;
+  composeMode=S.mode;
+  progCompose=getComposeProg(S.mode) || getComposeProg(0);
+  return progCompose;
+}
+
+function paintBoot(msg,color){ setBoot(msg,color); return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,8)))); }
+
+async function compileDeepBaseAsync(){
+  if(typeof GTX_SHADERS==='undefined'){ _shaderErr='enthea-gtx-shaders.js missing'; return false; }
+  progSafe=_bootP||progSafe;
+  await paintBoot('Step 3/4: FIELD pass — wait 15–45s on GTX 1650 · boot colors = alive');
+  const t0=performance.now();
+  progField=program(GTX_SHADERS.FIELD,'FIELD');
+  if(!progField){ return false; }
+  await paintBoot('Step 3/4: FIELD OK · '+Math.round((performance.now()-t0)/1000)+'s — PRESENT… ('+_elapsedSec()+'s total)');
+  const t1=performance.now();
+  presentLite=true;
+  if(GTX_SHADERS.PRESENT_LITE){
+    progPresent=program(GTX_SHADERS.PRESENT_LITE,'PRESENT_LITE');
+  }
+  if(!progPresent && GTX_SHADERS.PRESENT){
+    await paintBoot('Step 3/4: Lite post failed — trying full PRESENT… ('+_elapsedSec()+'s)','#ffcf7a');
+    presentLite=false;
+    progPresent=program(GTX_SHADERS.PRESENT,'PRESENT');
+  }
+  if(progPresent) await paintBoot('Step 3/4: PRESENT OK · '+Math.round((performance.now()-t1)/1000)+'s ('+_elapsedSec()+'s total)');
+  return !!(progField&&progPresent);
+}
+
+function upgradeComposeInBackground(mode){
+  if(typeof GTX_SHADERS==='undefined' || composeCache[mode+'_slim'] || composeCache[mode+'_full']) return;
+  setBoot('Upgrading '+MODES[mode].name+'… ('+_elapsedSec()+'s) — visuals keep running');
+  setTimeout(()=>{
+    const slim=GTX_SHADERS.COMPOSE_SLIM && GTX_SHADERS.COMPOSE_SLIM[mode];
+    if(slim){
+      setBoot('Cortical shader · '+MODES[mode].name+'… ('+_elapsedSec()+'s)');
+      const ps=program(slim,'COMPOSE_SLIM_'+mode);
+      if(ps){
+        composeCache[mode+'_slim']=ps;
+        if(S.mode===mode){ progCompose=ps; composeMode=mode; }
+        setBoot('GTX slim ready · '+MODES[mode].name);
+        setTimeout(hideBoot, 2500);
+        return;
+      }
+    }
+    const pf=program(GTX_SHADERS.COMPOSE_BY_MODE[mode],'COMPOSE_'+mode);
+    if(pf){
+      composeCache[mode+'_full']=pf;
+      if(S.mode===mode){ progCompose=pf; composeMode=mode; }
+      setBoot('Full shader · '+MODES[mode].name+' ('+_elapsedSec()+'s total)');
+      setTimeout(hideBoot, 2500);
+    } else {
+      setBoot('Cortical shader skipped — lite compose ('+MODES[mode].name+')','#ffcf7a');
+    }
+  }, 32);
+}
+
+async function deferredInit(){
+  _bgCompileT0=performance.now();
+  _bootRunning=true;
+  await paintBoot('Step 3/4: Compiling pipeline… GTX 1650 needs 20–60s — boot colors should keep moving');
+  if(!await compileDeepBaseAsync()){
+    _bootRunning=false;
+    await paintBoot('Deep pipeline failed: '+(_shaderErr||'unknown'),'#ff7777');
+    progSafe=progSafe||program(FALLBACK_FS,'FALLBACK');
+    if(progSafe){ progField=progCompose=progPresent=progSafe; useFallback=true; renderMode='gradient'; }
+    finishGPUSetup();
+    return;
+  }
+  useFallback=false; renderMode='deep';
+  await paintBoot('Step 3/4: Quick compose boot… ('+_elapsedSec()+'s)');
+  if(GTX_SHADERS.COMPOSE_LITE){
+    composeLiteProg=composeLiteProg||program(GTX_SHADERS.COMPOSE_LITE,'COMPOSE_LITE');
+    progCompose=composeLiteProg;
+    composeMode=S.mode;
+  }
+  if(!progCompose){
+    ensureCompose();
+  }
+  _bootRunning=false;
+  if(!progCompose){
+    useFallback=true; renderMode='gradient';
+    await paintBoot('Compose failed — gradient fallback','#ffcf7a');
+  } else {
+    const tag=presentLite?' (lite post)':'';
+    await paintBoot('Step 4/4: Rendering'+tag+' · '+MODES[S.mode].name+' — full shader loads next');
+  }
+  finishGPUSetup();
+  if(progCompose && !composeCache[S.mode+'_full']) upgradeComposeInBackground(S.mode);
+}
+function finishGPUSetup(){
+try{
+vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+const vbo=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1, 3,-1, -1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+
+/* ===== GPU PARTICLE FLOW FIELD (mode 16) — transform-feedback advection through an ABC flow (divergence-free) ===== */
+const PCOUNT=GTX1650.PCOUNT; let particles=null;
+function buildTF(vsrc,fsrc,varyings){ 
+  const p=gl.createProgram();
+  const vs=compile(gl.VERTEX_SHADER,vsrc); 
+  const fs=compile(gl.FRAGMENT_SHADER,fsrc);
+  if(!vs || !fs){ console.warn('%c[ENTHEA] Particle shader failed — disabling mode 16', 'color:#fa0'); return null; }
+  gl.attachShader(p,vs); gl.attachShader(p,fs);
+  gl.bindAttribLocation(p,0,'aState'); if(varyings) gl.transformFeedbackVaryings(p,varyings,gl.SEPARATE_ATTRIBS);
+  gl.linkProgram(p); 
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){ 
+    console.error('%c[ENTHEA] Particle link error:', 'color:#f66', gl.getProgramInfoLog(p)); 
+    return null; 
+  } 
+  return p; 
+}
+function initParticles(){
+  const PU=`#version 300 es
+  precision highp float; in vec4 aState; out vec4 vOut;
+  uniform float uDt,uTime,uBass,uLevel,uDrop;
+  float h31(vec3 p){ p=fract(p*0.3183+vec3(0.1,0.2,0.3)); p+=dot(p,p+27.7); return fract(p.x*p.y*p.z*97.0); }
+  vec3 abc(vec3 p){ p=p*0.8+vec3(0.0,0.0,uTime*0.1); return vec3(sin(p.z)+0.9*cos(p.y), 0.7*sin(p.x)+cos(p.z), 0.9*sin(p.y)+0.7*cos(p.x)); } // ABC flow
+  void main(){ vec3 p=aState.xyz; float age=aState.w;
+    vec3 v=abc(p)*(0.9+uLevel*1.6); v.z += 0.35+uBass*1.4; v*=1.0+uDrop*2.2;     // drift + bass push + drop scatter
+    p+=v*min(uDt,0.05)*0.55; age+=uDt;
+    float life=4.0+h31(vec3(float(gl_VertexID),0.0,0.0))*3.0;
+    if(age>life || length(p.xy)>4.6 || p.z>6.5){ float s=float(gl_VertexID)+uTime*60.0;
+      float a=h31(vec3(s,1.3,7.7))*6.2831, r=sqrt(h31(vec3(s,9.1,2.2)))*2.6;
+      p=vec3(cos(a)*r,sin(a)*r,-4.6-h31(vec3(s,4.4,8.8))*2.0); age=0.0; }
+    vOut=vec4(p,age); }`;
+  const PFNULL=`#version 300 es
+  precision highp float; out vec4 f; void main(){ f=vec4(0.0); }`;
+  const PR=`#version 300 es
+  precision highp float; in vec4 aState; uniform vec2 uRes; uniform float uLevel,uBass,uDrop; out float vAge; out float vDepth;
+  void main(){ vec3 p=aState.xyz; float persp=1.9/(p.z+5.5); vec2 sc=p.xy*persp; sc.x*=uRes.y/uRes.x;
+    gl_Position=vec4(sc,0.0,1.0); gl_PointSize=clamp(persp*(2.2+uLevel*7.0+uBass*9.0+uDrop*11.0),1.0,15.0); vAge=aState.w; vDepth=persp; }`;
+  const PRF=`#version 300 es
+  precision highp float; in float vAge; in float vDepth; uniform float uTime; out vec4 frag;
+  void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d);
+    vec3 pal=0.5+0.5*cos(6.28318*(vec3(0.0,0.33,0.67)+vAge*0.18+vDepth*1.4+uTime*0.04));
+    frag=vec4(pal*a*1.3, a); }`;
+  const updateProg=buildTF(PU,PFNULL,['vOut']), renderProg=buildTF(PR,PRF,null);
+  const data=new Float32Array(PCOUNT*4);
+  for(let i=0;i<PCOUNT;i++){ const a=Math.random()*6.2831, r=Math.sqrt(Math.random())*2.6;
+    data[i*4]=Math.cos(a)*r; data[i*4+1]=Math.sin(a)*r; data[i*4+2]=-4.6+Math.random()*10.0; data[i*4+3]=Math.random()*5.0; }
+  const mkBuf=()=>{ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_COPY); return b; };
+  const mkVao=(buf)=>{ const v=gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0); gl.bindVertexArray(null); return v; };
+  const bufA=mkBuf(), bufB=mkBuf();
+  particles={updateProg,renderProg,bufA,bufB,vaoA:mkVao(bufA),vaoB:mkVao(bufB)};
+  gl.bindVertexArray(vao);
+}
+function drawParticles(dt){
+  if(!particles) initParticles();
+  const P=particles, a=S.audio, ar=a.on?a.react:0, dropE=S.audio.dropEnv||0;
+  gl.useProgram(P.updateProg);                                                   // 1) advance via transform feedback (A → B)
+  gl.uniform1f(U(P.updateProg,'uDt'),dt); gl.uniform1f(U(P.updateProg,'uTime'),S.time);
+  gl.uniform1f(U(P.updateProg,'uBass'),a.bass*ar); gl.uniform1f(U(P.updateProg,'uLevel'),a.level*ar); gl.uniform1f(U(P.updateProg,'uDrop'),dropE);
+  gl.bindVertexArray(P.vaoA); gl.bindBuffer(gl.ARRAY_BUFFER,null);   // clear generic binding so bufB isn't double-bound (ANGLE INVALID_OPERATION)
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,P.bufB);
+  gl.enable(gl.RASTERIZER_DISCARD); gl.beginTransformFeedback(gl.POINTS);
+  gl.drawArrays(gl.POINTS,0,PCOUNT);
+  gl.endTransformFeedback(); gl.disable(gl.RASTERIZER_DISCARD); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
+  gl.useProgram(P.renderProg);                                                   // 2) draw the fresh particles (B) into the scene, additive
+  gl.bindFramebuffer(gl.FRAMEBUFFER,sceneA.fbo); gl.viewport(0,0,sceneW,sceneH);
+  gl.uniform2f(U(P.renderProg,'uRes'),sceneW,sceneH); gl.uniform1f(U(P.renderProg,'uTime'),S.time);
+  gl.uniform1f(U(P.renderProg,'uLevel'),a.level*ar); gl.uniform1f(U(P.renderProg,'uBass'),a.bass*ar); gl.uniform1f(U(P.renderProg,'uDrop'),dropE);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.bindVertexArray(P.vaoB);
+  gl.drawArrays(gl.POINTS,0,PCOUNT);
+  gl.disable(gl.BLEND);
+  let tb=P.bufA;P.bufA=P.bufB;P.bufB=tb; let tv=P.vaoA;P.vaoA=P.vaoB;P.vaoB=tv;   // swap for next frame
+  gl.bindVertexArray(vao);
+}
+
+/* GTX 1650: always RGBA8 — RGBA16F FBOs often render black on dual-GPU setups */
+function makeTarget(w,h,wrapT){
+  w=Math.max(2,w|0); h=Math.max(2,h|0);
+  const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T, wrapT||gl.CLAMP_TO_EDGE);
+  const fbo=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) console.error('[ENTHEA] FBO incomplete',w,h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  return {tex,fbo};
+}
+const FIELD_N=GTX1650.FIELD_N, SPEC_N=96, WAVE_N=256, METER_BARS=24;
+let fieldA=makeTarget(FIELD_N,FIELD_N,gl.REPEAT), fieldB=makeTarget(FIELD_N,FIELD_N,gl.REPEAT);  // T=θ wraps
+// 1×N spectrum texture (log-spaced FFT magnitudes), uploaded each frame when audio is live
+const specTexture=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,specTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,SPEC_N,1,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array(SPEC_N));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+// 1×N time-domain waveform texture (RG = L,R), uploaded each frame when audio is live
+const waveTexture=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,waveTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,WAVE_N,1,0,gl.RG,gl.UNSIGNED_BYTE,new Uint8Array(WAVE_N*2).fill(128));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+// uploaded-image texture (PRO) — default 2×2 brand gradient until the user uploads
+const imgTexture=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,imgTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,2,2,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([120,80,200,255, 60,180,160,255, 220,120,160,255, 230,200,90,255]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+let sceneA, sceneB, transTex, sceneW=2, sceneH=2;
+function allocScene(w,h){ sceneW=w; sceneH=h; sceneA=makeTarget(w,h); sceneB=makeTarget(w,h); transTex=makeTarget(w,h); }
+
+function resize(){
+  const DPR=Math.min(window.devicePixelRatio||1, GTX1650.MAX_DPR);
+  const iw=innerWidth||640, ih=innerHeight||480;
+  const w=Math.max(2,Math.floor(iw*DPR)), h=Math.max(2,Math.floor(ih*DPR));
+  canvas.width=w; canvas.height=h; canvas.style.width=iw+'px'; canvas.style.height=ih+'px';
+  allocScene(Math.max(2,Math.floor(w*GTX1650.SCENE_SCALE)), Math.max(2,Math.floor(h*GTX1650.SCENE_SCALE)));
+  S.reseed=2;
+}
+addEventListener('resize',resize); resize();
+
+function U(p,n){ return gl.getUniformLocation(p,n); }
+function setCommon(p,rx,ry){
+  gl.uniform2f(U(p,'uRes'),rx,ry);
+  gl.uniform1f(U(p,'uTime'),S.time); gl.uniform1f(U(p,'uDose'),S.fxDose);
+  gl.uniform1f(U(p,'uSpeed'),S.speed); gl.uniform1f(U(p,'uCplx'),Math.min(1.0,S.cplx+S.asc*0.4));
+  gl.uniform1f(U(p,'uSym'),Math.min(18.0,S.sym+S.asc*6.0)); gl.uniform1f(U(p,'uWarp'),S.mouse?1.0:0.0);
+  gl.uniform1i(U(p,'uMode'),S.mode); gl.uniform1i(U(p,'uPalette'),S.palette); gl.uniform1i(U(p,'uPlanform'),S.planform);
+  gl.uniform2f(U(p,'uMouse'),S.mx,S.my);
+  gl.uniform1f(U(p,'uFlicker'),S.flicker?1.0:0.0); gl.uniform1f(U(p,'uFlickerHz'),S.fhz);
+  const fx=S.fx;
+  gl.uniform1f(U(p,'uHueShift'),fx.hue+S.time*fx.hueRate);
+  const a=S.audio, ar=a.on?a.react:0.0;
+  gl.uniform1f(U(p,'uPulse'),fx.pulse + (a.on?a.beat*a.react*0.28:0.0)); gl.uniform1f(U(p,'uPulseRate'),fx.pulseRate);
+  gl.uniform1f(U(p,'uShear'),fx.shear*S.dose); gl.uniform1f(U(p,'uVoid'),fx.voidness);
+  gl.uniform4f(U(p,'uAudio'), a.level*ar, a.bass*ar, a.mid*ar, a.treble*ar);
+  gl.uniform1f(U(p,'uBeat'), a.beat*ar);
+  gl.uniform1f(U(p,'uBeatPulse'), a.on?(a.pulseSync||0)*ar:0.0); gl.uniform1f(U(p,'uBeatPhase'), a.on?(a.phase||0):0.0);
+  gl.uniform1f(U(p,'uCentroid'), a.on?a.centroid:0.0);
+  gl.uniform1f(U(p,'uFlux'), a.on?a.flux*a.react:0.0);
+  gl.uniform1f(U(p,'uAudioAmt'), ar);
+  gl.uniform1f(U(p,'uRay'), S.ray?1.0:0.0);
+  gl.uniform1f(U(p,'uChoreo'), S.choreo?1.0:0.0);
+  gl.uniform1f(U(p,'uBloomT'), a.on ? Math.min(3.0, S.time-AUDIO.lastBeatT) : 3.0);
+  gl.uniform2f(U(p,'uStereo'), a.bass*ar, a.treble*ar);
+  gl.uniform4f(U(p,'uBands0'), a.sub*ar, a.bass*ar, a.lowmid*ar, a.mid*ar);
+  gl.uniform4f(U(p,'uBands1'), a.highmid*ar, a.treble*ar, a.air*ar, a.level*ar);
+  gl.uniform1f(U(p,'uTone'), S.tone);
+  gl.uniform1f(U(p,'uAsc'), Math.min(1.2, S.asc + (S.audio.dropEnv||0)*0.5));   // drop spikes ascension
+  gl.uniform1f(U(p,'uBuild'), (S.drop && S.audio.on)?(S.audio.build||0):0.0);
+  gl.uniform1f(U(p,'uDrop'), S.audio.dropEnv||0);
+  gl.uniform1i(U(p,'uDropMode'), S.audio.dropMode||0);
+  gl.uniform3fv(U(p,'uImgPal'), S._imgPalFlat || (S._imgPalFlat=new Float32Array(S.imgPal.flat())));
+  gl.uniform1i(U(p,'uWall'), S.wall); gl.uniform1f(U(p,'uWallScale'), S.wallScale);
+  gl.uniform1f(U(p,'uScope'), S.scope?1.0:0.0);
+  gl.uniform1f(U(p,'uCine'), S.cine?0.85:0.0);
+  gl.uniform1f(U(p,'uTrans'), S.transEnv||0.0); gl.uniform1i(U(p,'uTransMode'), S.transMode||0);
+}
+/* ============================== RENDER LOOP ============================== */
+let _frames=0;
+function frame(){
+  try{
+    if(useFallback||renderMode==='gradient'){
+    S.time+=0.016;
+    drawSafe();
+    if(_frames%60===0) setBoot('Step 3/4: Gradient only — lite shader failed. '+(_shaderErr||''),'#ff7777');
+    _frames++; requestAnimationFrame(frame); return;
+  }
+  if(S._needWarm){
+    S._needWarm=false;
+    try{
+      gl.bindVertexArray(vao); gl.useProgram(progCompose); gl.viewport(0,0,sceneW,sceneH);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,sceneA.fbo);
+      setCommon(progCompose,sceneW,sceneH);
+      gl.uniform1f(U(progCompose,'uFeedback'),0.0);
+      gl.uniform1f(U(progCompose,'uFeedZoom'),1.0); gl.uniform1f(U(progCompose,'uFeedRot'),0.0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,sceneA.tex); gl.uniform1i(U(progCompose,'uScenePrev'),0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,fieldA.tex); gl.uniform1i(U(progCompose,'uField'),1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,specTexture); gl.uniform1i(U(progCompose,'uSpectrum'),2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,imgTexture); gl.uniform1i(U(progCompose,'uImage'),3);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D,waveTexture); gl.uniform1i(U(progCompose,'uWaveform'),4);
+      gl.drawArrays(gl.TRIANGLES,0,3); gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    }catch(e){ console.warn('[ENTHEA] warmScene',e); }
+  }
+  const now=performance.now()/1000; let dt=now-S.last; S.last=now; if(dt>0.1) dt=0.1;
+  S.time += dt;
+  if(S.transEnv>0) S.transEnv=Math.max(0, S.transEnv - dt/0.7);   // ~0.7s scene transition
+  S._fps = S._fps*0.92 + (1/Math.max(dt,1e-3))*0.08;
+  if(S.trip) advanceTrip(dt); else if(S.journey) autoJourney(dt);
+  updateAudio(dt);
+  if(S.entrain && AUDIO.entrain){ const E=AUDIO.entrain, ct=AUDIO.ctx.currentTime;  // keep the drone locked to flicker rate
+    E.lfo.frequency.setTargetAtTime(S.fhz, ct, 0.12);
+    E.oscR.frequency.setTargetAtTime(E.base+S.fhz, ct, 0.12);
+    E.master.gain.setTargetAtTime(S.entrainVol, ct, 0.12); }
+  const a=S.audio, aBoost = a.on ? a.bass*a.react*0.45 : 0.0;
+  S.fxDose = approachTau(S.fxDose, Math.min(1.0, S.dose + aBoost), 0.10, dt); // bass blooms gain — glides, never jumps
+
+  const dose=S.fxDose, fx=S.fx;
+  const feedback = (S.mode===2||S.mode===13||S.mode===14) ? 0.0 : Math.min(0.985, S.trail + dose*fx.feedGain + S.asc*0.25 + (S.audio.dropEnv||0)*0.3);
+  gl.bindVertexArray(vao);
+
+  // 1) field simulation (neural field · Gray–Scott · lizard-scale CA)
+  if(S.mode===1 || S.mode===2 || S.mode===13){
+    const sub = S.mode===2 ? GTX1650.TURING_SUB : S.mode===13 ? 2 : GTX1650.NEURAL_SUB;
+    gl.useProgram(progField); gl.viewport(0,0,FIELD_N,FIELD_N);
+    for(let i=0;i<sub;i++){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fieldB.fbo);
+      setCommon(progField,FIELD_N,FIELD_N);
+      gl.uniform1f(U(progField,'uReset'), S.reseed>0?1.0:0.0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,fieldA.tex); gl.uniform1i(U(progField,'uPrev'),0);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      const tmp=fieldA; fieldA=fieldB; fieldB=tmp;
+      if(S.reseed>0) S.reseed--;
+    }
+  }
+
+  // 2) compose (lazy-compile on mode switch)
+  if(composeMode!==S.mode) ensureCompose();
+  if(!progCompose){ drawSafe(); _frames++; requestAnimationFrame(frame); return; }
+  gl.useProgram(progCompose); gl.viewport(0,0,sceneW,sceneH);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,sceneB.fbo);
+  setCommon(progCompose,sceneW,sceneH);
+  gl.uniform1f(U(progCompose,'uFeedback'),feedback);
+  gl.uniform1f(U(progCompose,'uFeedZoom'),1.0 - dose*fx.zoom);
+  gl.uniform1f(U(progCompose,'uFeedRot'),dose*0.004*fx.rot*Math.sin(S.time*0.3));
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,sceneA.tex); gl.uniform1i(U(progCompose,'uScenePrev'),0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,fieldA.tex); gl.uniform1i(U(progCompose,'uField'),1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,specTexture);
+  if(S.audio.on) gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,SPEC_N,1,gl.RED,gl.UNSIGNED_BYTE,AUDIO.specTex);
+  gl.uniform1i(U(progCompose,'uSpectrum'),2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,imgTexture); gl.uniform1i(U(progCompose,'uImage'),3);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D,waveTexture);
+  if(S.audio.on) gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,WAVE_N,1,gl.RG,gl.UNSIGNED_BYTE,AUDIO.waveTex);  // upload the live wave once/frame
+  gl.uniform1i(U(progCompose,'uWaveform'),4);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  const ts=sceneA; sceneA=sceneB; sceneB=ts;
+
+  // 2.5) GPU particle flow field — drawn additively into the composed scene
+  if(S.mode===16) drawParticles(dt);
+
+  // 3) present
+  gl.useProgram(progPresent); gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,canvas.width,canvas.height);
+  setCommon(progPresent,canvas.width,canvas.height);
+  gl.uniform1f(U(progPresent,'uGrain'),fx.grainBase+dose*fx.grainGain+S.asc*0.04);
+  gl.uniform1f(U(progPresent,'uChroma'),fx.chromaBase+dose*fx.chromaGain+S.asc*1.2);
+  gl.uniform1f(U(progPresent,'uVignette'),0.55);
+  gl.uniform1f(U(progPresent,'uSat'),fx.satBase+dose*fx.satGain);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,sceneA.tex); gl.uniform1i(U(progPresent,'uScene'),0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,waveTexture); gl.uniform1i(U(progPresent,'uWaveform'),1); // scope overlay
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,transTex.tex); gl.uniform1i(U(progPresent,'uTransTex'),2); // transition old-frame
+  gl.drawArrays(gl.TRIANGLES,0,3);
+
+  if(S.math){ S._mc=(S._mc||0)+1; if(S._mc%6===0) updateMathHUD(); }
+  _frames++;
+  if(_frames===1) setBoot('Step 4/4: Rendering · '+canvas.width+'×'+canvas.height+' · '+MODES[S.mode].name);
+  if(_frames===90) hideBoot();
+  if(_frames===3 && !useFallback){
+    const px=new Uint8Array(4);
+    gl.readPixels((canvas.width>>1),(canvas.height>>1),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+    const lum=px[0]+px[1]+px[2];
+    if(lum<18){
+      console.warn('[ENTHEA] Black frame detected (lum='+lum+') — switching to fallback');
+      useFallback=true; progField=progCompose=progPresent=progSafe||progField;
+      setBoot('BLACK FRAME — fallback gradient active','#ffcf7a');
+    }
+  }
+  }catch(e){ console.error('[ENTHEA] frame error',e); drawSafe(); setBoot('Frame error — fallback','#ffcf7a'); }
+  requestAnimationFrame(frame);
+}
+
+/* ============================== AUTOPILOT (the self-driving VJ) ============================== */
+let jT=0, jNext=14;
+function autoJourney(dt){
+  jT+=dt; const ch=0.5+S.chaos*1.5;                                   // CHAOS scales how fast it morphs
+  setAsc(0.42 + 0.32*Math.sin(S.time*0.04*ch) + (S.audio.on?S.audio.level*0.14:0)); // ride ASCENSION to the energy (gentler swing)
+  setDose(0.48 + 0.30*Math.sin(S.time*0.05*ch) + (S.audio.on?S.audio.bass*0.20:0));
+  setSliderVal('cplx','cplxV',0.5+0.4*Math.sin(S.time*0.037*ch+1.0),2);
+  S.sym=4+Math.round(8*(0.5+0.5*Math.sin(S.time*0.02*ch)));
+  document.getElementById('sym').value=S.sym; document.getElementById('symV').textContent=S.sym;
+  const beatHit = S.audio.on && S.audio.beat>0.8;
+  if(jT>jNext || (beatHit && jT>7.0)){ jT=0; jNext=(14+Math.random()*10)/ch;
+    if(Math.random()<0.7) setMode(Math.floor(Math.random()*MODES.length), true);
+    if(Math.random()<0.6) setPalette(Math.floor(Math.random()*9));      // skip IMAGE(9) in random
+    if(Math.random()<0.4) setPlanform(Math.floor(Math.random()*PLANFORMS.length));
+  }
+}
+
+/* ============================== UI ============================== */
+function buildUI(){
+  const mc=document.getElementById('modes');
+  MODES.forEach((m,i)=>{ const b=document.createElement('div'); b.className='mode'+(i===0?' active':''); b.dataset.i=i;
+    b.innerHTML=`<b>${m.name}</b><span>${m.sub}</span>`; b.onclick=()=>setMode(i); mc.appendChild(b); });
+  const pc=document.getElementById('palettes');
+  PALETTES.forEach((p,i)=>{ const b=document.createElement('div'); b.className='pill'+(i===0?' active':''); b.dataset.i=i;
+    b.textContent=p; b.onclick=()=>setPalette(i); pc.appendChild(b); });
+  const pf=document.getElementById('planforms');
+  PLANFORMS.forEach((p,i)=>{ const b=document.createElement('div'); b.className='pill'+(i===0?' active':''); b.dataset.i=i;
+    b.textContent=p; b.onclick=()=>setPlanform(i); pf.appendChild(b); });
+  const wc=document.getElementById('wallpapers');
+  WALLPAPERS.forEach((p,i)=>{ const b=document.createElement('div'); b.className='pill'+(i===0?' active':''); b.dataset.i=i;
+    b.textContent=p; b.onclick=()=>setWall(i); wc.appendChild(b); });
+  const dx=document.getElementById('dropfx');
+  ['AUTO'].concat(DROP_FX.map(f=>f.glyph+' '+f.name)).forEach((label,i)=>{ const b=document.createElement('div'); b.className='pill'+(i===0?' active':''); b.dataset.i=i;
+    b.textContent=label; b.onclick=()=>setDropFx(i); dx.appendChild(b); });
+}
+function setDropFx(i,silent){ S.dropFxSel=i; document.querySelectorAll('#dropfx .pill').forEach((e,idx)=>e.classList.toggle('active',idx===i));
+  document.getElementById('dropFxHint').textContent = i ? DROP_FX[i-1].name+' · D to fire' : 'AUTO · D to fire';
+  if(i>0 && !silent) fireDrop(false);   // audition the chosen effect on click
+}
+function setWall(i){ S.wall=i; document.querySelectorAll('#wallpapers .pill').forEach((e,idx)=>e.classList.toggle('active',idx===i));
+  flashHint(i?`▦ wallpaper lens — ${WALLPAPERS[i]}`:'wallpaper lens off'); }
+function cycleWall(){ setWall((S.wall+1)%WALLPAPERS.length); }
+function startTransition(){                                    // freeze the current scene & crossfade into the new mode
+  if(!transTex || !sceneA) return;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sceneA.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, transTex.fbo);
+  gl.blitFramebuffer(0,0,sceneW,sceneH, 0,0,sceneW,sceneH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  S.transMode=Math.floor(Math.random()*5); S.transEnv=1.0;
+}
+function setMode(i,silent){
+  if(S.trans && i!==S.mode && S.transEnv<=0.001 && S.time>0.3) startTransition();   // cinematic switch
+  const changed=i!==S.mode;
+  S.mode=i; if(i===1||i===2||i===13) S.reseed=2;
+  document.querySelectorAll('.mode').forEach((e,idx)=>e.classList.toggle('active',idx===i));
+  if(changed && renderMode==='deep' && !useFallback){
+    composeMode=-1; progCompose=null;
+    setBoot('Switching · '+MODES[i].name+'…','#62e6c9');
+    setTimeout(()=>{
+      ensureCompose();
+      if(progCompose) setBoot('Mode active · '+MODES[i].name+' (full shader may follow)');
+      else setBoot('Mode failed — lite/gradient','#ffcf7a');
+    }, 16);
+  }
+  if(!silent) flashHint(`▸ ${MODES[i].name} — ${MODES[i].sub}`);
+}
+function setPalette(i){ S.palette=i; document.querySelectorAll('#palettes .pill').forEach((e,idx)=>e.classList.toggle('active',idx===i)); }
+function setPlanform(i){ S.planform=i; document.querySelectorAll('#planforms .pill').forEach((e,idx)=>e.classList.toggle('active',idx===i)); if(S.mode!==0) setMode(0); }
+function setDose(v){ S.dose=clamp01(v); document.getElementById('dose').value=S.dose; document.getElementById('doseV').textContent=S.dose.toFixed(2); }
+function setAsc(v){ S.asc=clamp01(v); const el=document.getElementById('asc'); if(el) el.value=S.asc; document.getElementById('ascV').textContent=S.asc.toFixed(2); }
+function clamp01(v){ return Math.max(0,Math.min(1,v)); }
+function setSliderVal(id,vid,v,dec){ S[id]=v; const el=document.getElementById(id); if(el) el.value=v;
+  const lab=document.getElementById(vid); if(lab) lab.textContent = dec===0 ? String(v|0) : (+v).toFixed(dec); }
+
+/* substance emulation */
+function buildSubstanceUI(){
+  const c=document.getElementById('subs');
+  SUBSTANCES.forEach(s=>{ const b=document.createElement('div'); b.className='sub'; b.dataset.id=s.id;
+    b.innerHTML=`<span class="g">${s.glyph}</span>${s.name}`;
+    b.onclick=()=>{ if(S.trip) endTrip(); applySubstance(s); flashHint(`☉ ${s.name} loaded · ${s.klass}`); };
+    c.appendChild(b); });
+}
+function applySubstance(prof){
+  S.substance=prof.id; S.fx={...DEFAULT_FX, ...prof.fx};
+  setMode(prof.mode,true);
+  setPalette(prof.palette);
+  setSliderVal('speed','speedV',prof.speed,2); setSliderVal('cplx','cplxV',prof.cplx,2);
+  setSliderVal('sym','symV',prof.sym,0); setSliderVal('trail','trailV',prof.trail,2);
+  setDose(prof.dose);
+  document.querySelectorAll('.sub').forEach(e=>e.classList.toggle('active', e.dataset.id===prof.id));
+  document.getElementById('subDesc').innerHTML=`<b>${prof.name}</b> · ${prof.klass} · ~${prof.duration}`;
+}
+function easeIO(k){ k=clamp01(k); return k*k*(3-2*k); }
+function beginTrip(prof){
+  applySubstance(prof);
+  S.trip={ prof, t:0, dur:prof.arc.dur, up:prof.arc.up, plat:prof.arc.plat,
+           comeupMode:(prof.arc.comeupMode!=null?prof.arc.comeupMode:prof.mode), peakMode:prof.mode, peakDose:prof.dose };
+  setMode(S.trip.comeupMode,true); setDose(0.08);
+  document.getElementById('phaseHUD').classList.add('show');
+  document.getElementById('phGlyph').textContent=prof.glyph; document.getElementById('phName').textContent=prof.name;
+  const tb=document.getElementById('tripBtn'); tb.classList.add('live'); tb.textContent='■ end trip';
+  flashHint(`▶ ${prof.name} — onset…`);
+}
+function endTrip(){ S.trip=null; document.getElementById('phaseHUD').classList.remove('show');
+  const tb=document.getElementById('tripBtn'); tb.classList.remove('live'); tb.textContent='▶ begin trip arc'; }
+function advanceTrip(dt){
+  const tp=S.trip; tp.t+=dt; const f=tp.t/tp.dur; let phase,dose;
+  if(f<tp.up){ dose=0.08+(tp.peakDose-0.08)*easeIO(f/tp.up); phase='come-up';
+    if(S.mode!==tp.comeupMode) setMode(tp.comeupMode,true);
+  } else if(f<tp.up+tp.plat){ dose=tp.peakDose*(0.94+0.06*Math.sin(S.time*0.35)); phase='✦ peak';
+    if(S.mode!==tp.peakMode) setMode(tp.peakMode,true);
+  } else if(f<1){ const k=(f-tp.up-tp.plat)/(1-tp.up-tp.plat); dose=0.12+(tp.peakDose-0.12)*(1-easeIO(k)); phase='comedown';
+  } else { endTrip(); setDose(0.15); flashHint('☼ trip complete — afterglow'); return; }
+  setDose(dose);
+  document.getElementById('phPhase').textContent=phase;
+  document.getElementById('phFill').style.width=(Math.min(f,1)*100).toFixed(1)+'%';
+}
+
+function bindSlider(id,vid,key,fmt){ const el=document.getElementById(id);
+  el.addEventListener('input',()=>{ const v=parseFloat(el.value); S[key]=v; document.getElementById(vid).textContent=fmt(v); }); }
+bindSlider('dose','doseV','dose',v=>v.toFixed(2));
+bindSlider('speed','speedV','speed',v=>v.toFixed(2));
+bindSlider('cplx','cplxV','cplx',v=>v.toFixed(2));
+bindSlider('sym','symV','sym',v=>String(v|0));
+bindSlider('trail','trailV','trail',v=>v.toFixed(2));
+bindSlider('fhz','fhzV','fhz',v=>v.toFixed(0));
+bindSlider('tone','toneV','tone',v=>v.toFixed(2));
+bindSlider('wallScale','wallScaleV','wallScale',v=>v.toFixed(1));
+document.getElementById('asc').addEventListener('input',e=>setAsc(parseFloat(e.target.value)));
+document.getElementById('chaos').addEventListener('input',e=>{ S.chaos=parseFloat(e.target.value); document.getElementById('chaosV').textContent=S.chaos.toFixed(2); });
+
+function bindToggle(id,key,onChange){ const el=document.getElementById(id);
+  el.onclick=()=>{ S[key]=!S[key]; el.classList.toggle('on',S[key]); onChange&&onChange(S[key]); }; }
+bindToggle('tgFlicker','flicker',v=>flashHint(v?`✺ flicker drive on — ${S.fhz|0} Hz (≈10 Hz peaks geometry)`:'flicker off'));
+bindToggle('tgJourney','journey',v=>flashHint(v?'✶ auto-journey engaged — sit back':'auto-journey off'));
+bindToggle('tgBreath','breath',v=>{ document.getElementById('breath').classList.toggle('show',v); if(v) startBreath(); });
+bindToggle('tgMouse','mouse',v=>flashHint(v?'✧ gaze warp on — move your cursor':'gaze warp off'));
+bindToggle('tgRay','ray',v=>flashHint(v?'⬡ 3D raymarch — fly the hyperspace tunnel (switch to HYPERSPACE)':'3D raymarch off'));
+bindToggle('tgDrop','drop',v=>flashHint(v?'💥 drop detection on — loaded tracks get a precise predictive timeline; live audio uses reactive detection':'drop detection off'));
+bindToggle('tgScope','scope',v=>flashHint(v?'♒ scope on — the live waveform rides over the visuals (try the WAVEFORM mode for the full vectorscope)':'scope off'));
+bindToggle('tgCine','cine',v=>flashHint(v?'✦ cinematic FX on — anamorphic streaks · god-rays · halation':'cinematic FX off'));
+bindToggle('tgTrans','trans',v=>flashHint(v?'⇄ scene transitions on — cinematic crossfades between modes':'scene transitions off (hard cuts)'));
+bindToggle('tgChoreo','choreo',v=>flashHint(v?'✦ choreography — beat blooms · bass/treble split · colour zones':'choreography off'));
+document.getElementById('tgEntrain').onclick=()=>{ const el=document.getElementById('tgEntrain');
+  if(S.entrain){ stopEntrain(); el.classList.remove('on'); flashHint('entrainment drone off'); }
+  else { startEntrain(); el.classList.add('on'); flashHint('◉ entrainment drone — '+(S.fhz|0)+' Hz · isochronic + binaural (headphones deepen it)'); } };
+document.getElementById('aevol').addEventListener('input',e=>{ S.entrainVol=parseFloat(e.target.value); document.getElementById('aevolV').textContent=S.entrainVol.toFixed(2); });
+
+document.getElementById('btnReset').onclick=()=>{ S.reseed=2; flashHint('↺ field reseeded'); };
+document.getElementById('btnFull').onclick=toggleFull;
+document.getElementById('btnShot').onclick=capture;
+document.getElementById('burger').onclick=togglePanel;
+document.getElementById('infoBtn').onclick=()=>showScience();
+document.getElementById('subInfoBtn').onclick=()=>showScience();
+document.getElementById('tripBtn').onclick=()=>{ if(S.trip){ endTrip(); flashHint('trip ended'); return; }
+  beginTrip(SUBSTANCES.find(s=>s.id===S.substance)||SUBSTANCES[0]); };
+document.getElementById('phStop').onclick=()=>endTrip();
+document.getElementById('dose').addEventListener('input',()=>{ if(S.trip) endTrip(); });
+
+const panelEl=document.getElementById('panel'), edgeEl=document.getElementById('edge');
+let collapsed=false, peekTimer=null;
+function setCollapsed(v){ collapsed=v; document.body.classList.toggle('collapsed',v);
+  panelEl.classList.toggle('hidden',v); panelEl.classList.remove('peek'); clearTimeout(peekTimer); }
+function togglePanel(){ setCollapsed(!collapsed); }
+function showPeek(){ if(!collapsed) return; clearTimeout(peekTimer); panelEl.classList.add('peek'); }
+function hidePeekSoon(){ if(!collapsed) return; clearTimeout(peekTimer); peekTimer=setTimeout(()=>panelEl.classList.remove('peek'),150); }
+edgeEl.addEventListener('mouseenter',showPeek);
+edgeEl.addEventListener('click',()=>{ setCollapsed(false); });
+panelEl.addEventListener('mouseenter',showPeek);     // keep open while pointer is inside
+panelEl.addEventListener('mouseleave',hidePeekSoon); // re-hide when it leaves
+document.getElementById('panelCollapse').onclick=()=>setCollapsed(true);   // collapse from the top of the sidebar
+
+// fullscreen → immersive: hide ALL chrome, just the colors (edge-hover still peeks)
+let preFsCollapsed=false, cursorTimer=null;
+function showCursor(){ document.body.classList.remove('hide-cursor'); clearTimeout(cursorTimer);
+  if(document.body.classList.contains('immersive')) cursorTimer=setTimeout(()=>document.body.classList.add('hide-cursor'),2500); }
+function onFsChange(){
+  const fs=!!(document.fullscreenElement||document.webkitFullscreenElement);
+  if(fs){ preFsCollapsed=collapsed; document.body.classList.add('immersive'); setCollapsed(true); showCursor(); }
+  else { document.body.classList.remove('immersive'); document.body.classList.remove('hide-cursor'); clearTimeout(cursorTimer); setCollapsed(preFsCollapsed); }
+}
+document.addEventListener('fullscreenchange',onFsChange);
+document.addEventListener('webkitfullscreenchange',onFsChange);
+function toggleFull(){ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
+function capture(){ const a=document.createElement('a'); a.download=`enthea_${MODES[S.mode].id}_${performance.now()|0}.png`;
+  a.href=canvas.toDataURL('image/png'); a.click(); flashHint('▼ frame captured'); }
+
+function pointer(x,y){ S.mx=x/innerWidth; S.my=1.0-y/innerHeight; }
+addEventListener('mousemove',e=>{ pointer(e.clientX,e.clientY); showCursor(); });
+addEventListener('touchmove',e=>{ if(e.touches[0]) pointer(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
+
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const k=e.key.toLowerCase();
+  if(k===' '){ e.preventDefault(); if(S.trip) endTrip(); setMode((S.mode+1)%MODES.length); }
+  else if(k==='h') togglePanel();
+  else if(k==='j') document.getElementById('tgJourney').click();
+  else if(k==='b') document.getElementById('tgBreath').click();
+  else if(k==='k') document.getElementById('tgFlicker').click();
+  else if(k==='a') document.getElementById('tgJourney').click();   // A = autopilot
+  else if(k==='m') document.getElementById('tgAudio').click();     // M = mic/audio
+  else if(k==='t') document.getElementById('tripBtn').click();
+  else if(k==='=' || k==='+') document.getElementById('tgMath').click();
+  else if(k==='f') toggleFull();
+  else if(k==='r'){ S.reseed=2; flashHint('↺ reseeded'); }
+  else if(k==='d') fireDrop(false);                                // D = manually trigger the wormhole drop
+  else if(k==='w') cycleWall();                                    // W = cycle the wallpaper-group lens
+  else if(k==='v') document.getElementById('tgScope').click();     // V = scope overlay (live waveform)
+  else if(k==='i') showScience();
+  else if(k==='escape') hideScience();
+  else if(e.key==='ArrowUp'){ if(S.trip) endTrip(); setDose(S.dose+0.05); }
+  else if(e.key==='ArrowDown'){ if(S.trip) endTrip(); setDose(S.dose-0.05); }
+  else if(k>='1'&&k<='8'){ const i=+k-1; if(i<MODES.length) setMode(i); }
+});
+
+let hintT;
+function flashHint(t){ const h=document.getElementById('hint'); h.innerHTML=t; h.style.opacity=1; clearTimeout(hintT);
+  hintT=setTimeout(()=>{ h.innerHTML='<b>space</b> cycle · <b>T</b> trip · <b>K</b> flicker · <b>↑↓</b> dose · <b>J</b> journey · <b>B</b> breath · <b>H</b> hide · <b>𝒾</b> science'; },2800); }
+
+function showScience(){
+  const m=MODES[S.mode]; const sub=SUBSTANCES.find(s=>s.id===S.substance);
+  let html=`<span class="close" onclick="window.__hideSci()">×</span>`;
+  if(sub){ html+=`<div class="tag">${sub.klass} · typical duration ~${sub.duration}</div><h2>${sub.glyph} ${sub.name}</h2>`+
+    `<p>${sub.sig}</p><p style="color:var(--accent2);font-size:12px">⚠ ${sub.safe}</p>`+
+    `<div class="refs">${sub.refs.join('<br>')}</div>`+
+    `<p style="margin:16px 0 2px;color:var(--dim);font-size:10px;font-family:var(--mono);letter-spacing:.14em">▾ UNDERLYING GEOMETRY</p>`; }
+  html+=`<h2>${m.title}</h2><div class="tag">${m.tag}</div>`+ m.body.map(p=>`<p>${p}</p>`).join('')+
+    `<div class="math">${m.math}</div>`+ (m.flag?`<div class="flag">⚠ ${m.flag}</div>`:'')+
+    `<div class="refs">${m.refs.join('<br>')}</div>`;
+  document.getElementById('scienceCard').innerHTML=html; document.getElementById('science').classList.add('show');
+}
+function hideScience(){ document.getElementById('science').classList.remove('show'); }
+window.__hideSci=hideScience;
+document.getElementById('science').addEventListener('click',e=>{ if(e.target.id==='science') hideScience(); });
+
+const BREATH=[['breathe in',1.0],['hold',1.0],['breathe out',0.55],['hold',0.55]];
+let breathStep=0, breathTimer=null;
+function startBreath(){ if(breathTimer) clearInterval(breathTimer); breathStep=0; doBreath();
+  breathTimer=setInterval(()=>{ if(!S.breath){ clearInterval(breathTimer); return; } breathStep=(breathStep+1)%4; doBreath(); },4000); }
+function doBreath(){ const [txt,scale]=BREATH[breathStep];
+  document.getElementById('breathRing').style.transform=`scale(${scale})`; document.getElementById('breathTxt').textContent=txt; }
+
+/* ============================== AUDIO ENTRAINMENT ============================== */
+/* Mic → Web Audio FFT → spectral bands drive cortical gain, throb, colour.
+   Grounded loosely in photic/acoustic driving & cross-modal entrainment; the
+   precise audio→cortex mapping here is artistic. Audio is analysed locally only. */
+const AUDIO = { ctx:null, analyser:null, data:null, src:null, stream:null,
+  peak:{bass:0.05,mid:0.05,treble:0.05,level:0.05}, bassSlow:0, fluxSlow:0, lastBeatT:0, iois:[],
+  spec:new Float32Array(SPEC_N), specPrev:new Float32Array(SPEC_N), specTex:new Uint8Array(SPEC_N), bars:null,
+  hiSlow:0, hiFast:0, lvlSlow:0, primed:0, lastDrop:-99,
+  wave:null, waveL:null, waveR:null, waveTex:new Uint8Array(WAVE_N*2).fill(128), wavePeak:0.1,
+  splitter:null, anL:null, anR:null, silentSince:0, silentWarned:false };
+const isFirefox = /firefox/i.test(navigator.userAgent);
+function approachTau(cur,tgt,tau,dt){ return cur + (tgt-cur)*(1.0-Math.exp(-dt/Math.max(tau,1e-3))); }
+function setAudioStatus(msg,cls){ const el=document.getElementById('audioStatus');
+  el.innerHTML=msg||''; el.className='audstat'+(cls?' '+cls:''); }
+async function enableAudio(){
+  const src=S.audio.source, sys=src==='system', file=src==='file';
+  try{
+    AUDIO.ctx = AUDIO.ctx || new (window.AudioContext||window.webkitAudioContext)(); await AUDIO.ctx.resume();
+    let node, onendTrack=null;
+    if(file){
+      if(!AUDIO.fileEl || !AUDIO.fileEl.src){ document.getElementById('audioFile').click(); return; }  // pick a track first
+      try{ await AUDIO.fileEl.play(); }catch(e){}
+      node=AUDIO.fileNode;
+    } else if(sys){
+      if(isFirefox){ setAudioStatus('Firefox can’t capture tab/system audio — use <b>📁 file</b> (load a track) or <b>♪ mic</b>.','warn'); return; }
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ setAudioStatus('no system/tab capture here — use <b>📁 file</b> or <b>mic</b>','warn'); return; }
+      setAudioStatus('opening picker… pick <b>any tab playing audio</b> (YouTube, SoundCloud, Bandcamp…) + tick <b>Share tab audio</b> · note: Spotify web is DRM-muted → use its desktop app + loopback','');
+      const stream=await navigator.mediaDevices.getDisplayMedia({ video:{displaySurface:'browser'}, audio:true, systemAudio:'include', selfBrowserSurface:'exclude' });
+      stream.getVideoTracks().forEach(t=>t.stop());
+      if(stream.getAudioTracks().length===0){ stream.getTracks().forEach(t=>t.stop()); setAudioStatus('⚠ no audio in that capture — pick a <b>Chrome Tab</b> + tick <b>Share tab audio</b> (or use 📁 file)','warn'); return; }
+      AUDIO.stream=stream; node=AUDIO.ctx.createMediaStreamSource(stream); onendTrack=stream.getAudioTracks()[0];
+    } else {
+      const ac={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+      if(S.audio.deviceId) ac.deviceId={exact:S.audio.deviceId};   // e.g. BlackHole → captures all machine audio
+      const stream=await navigator.mediaDevices.getUserMedia({audio:ac});
+      AUDIO.stream=stream; node=AUDIO.ctx.createMediaStreamSource(stream); onendTrack=stream.getAudioTracks()[0];
+      refreshDevices();                                            // labels become available after permission
+    }
+    AUDIO.src=node;
+    AUDIO.analyser=AUDIO.ctx.createAnalyser(); AUDIO.analyser.fftSize=2048; AUDIO.analyser.smoothingTimeConstant=0.8;
+    AUDIO.data=new Uint8Array(AUDIO.analyser.frequencyBinCount);
+    node.connect(AUDIO.analyser);
+    AUDIO.wave=new Float32Array(AUDIO.analyser.fftSize);
+    try{                                                                      // stereo taps → true X/Y vectorscope
+      AUDIO.splitter=AUDIO.ctx.createChannelSplitter(2); node.connect(AUDIO.splitter);
+      AUDIO.anL=AUDIO.ctx.createAnalyser(); AUDIO.anL.fftSize=2048;
+      AUDIO.anR=AUDIO.ctx.createAnalyser(); AUDIO.anR.fftSize=2048;
+      AUDIO.splitter.connect(AUDIO.anL,0); AUDIO.splitter.connect(AUDIO.anR,1);
+      AUDIO.waveL=new Float32Array(2048); AUDIO.waveR=new Float32Array(2048);
+    }catch(e){ AUDIO.splitter=null; AUDIO.anL=AUDIO.anR=null; }
+    if(file) AUDIO.analyser.connect(AUDIO.ctx.destination);                  // hear the track (mic/system stay silent — no feedback)
+    AUDIO.silentSince=S.time; AUDIO.silentWarned=false;                      // DRM/silent-capture watchdog
+    if(onendTrack) onendTrack.onended=()=>{ if(S.audio.on) disableAudio(); };
+    S.audio.on=true;
+    document.getElementById('tgAudio').classList.add('on');
+    document.getElementById('audioMeter').classList.add('on');
+    setAudioStatus(file?('▶ playing · '+(AUDIO.fileName||'track')) : sys?'● live · browser-tab audio' : '● live · microphone — aim at speakers to sync the room','live');
+  }catch(e){ S.audio.on=false; document.getElementById('tgAudio').classList.remove('on');
+    setAudioStatus(sys?'share cancelled — pick a <b>Chrome Tab</b> + <b>Share tab audio</b>'
+                  : file?'could not play that file' : 'couldn’t open the mic — click <b>Allow</b> when prompted','warn'); }
+}
+function disableAudio(){
+  S.audio.on=false;
+  if(AUDIO.stream){ AUDIO.stream.getTracks().forEach(t=>t.stop()); AUDIO.stream=null; }
+  if(AUDIO.src){ try{AUDIO.src.disconnect();}catch(e){} AUDIO.src=null; }
+  if(AUDIO.splitter){ try{AUDIO.splitter.disconnect();}catch(e){} AUDIO.splitter=null; }
+  AUDIO.anL=AUDIO.anR=null; AUDIO.silentWarned=false;
+  if(AUDIO.fileEl) AUDIO.fileEl.pause();
+  if(AUDIO.fileNode){ try{AUDIO.fileNode.disconnect();}catch(e){} }
+  AUDIO.analyser=null;
+  document.getElementById('tgAudio').classList.remove('on');
+  document.getElementById('audioMeter').classList.remove('on');
+  const a=S.audio; a.level=a.bass=a.mid=a.treble=a.beat=0; a.bpm=0;
+  AUDIO.iois=[]; AUDIO.bassSlow=0; AUDIO.peak={bass:0.05,mid:0.05,treble:0.05,level:0.05};
+  AUDIO.spec.fill(0); AUDIO.specPrev.fill(0);
+  if(AUDIO.bars) AUDIO.bars.forEach(b=>b.style.height='0%');
+  setAudioStatus('','');
+}
+/* built-in entrainment drone: binaural beat (L/R) + isochronic AM, locked to the flicker rate */
+function startEntrain(){
+  AUDIO.ctx = AUDIO.ctx || new (window.AudioContext||window.webkitAudioContext)(); AUDIO.ctx.resume();
+  const ctx=AUDIO.ctx, E={base:174};
+  E.master=ctx.createGain(); E.master.gain.value=S.entrainVol;
+  E.am=ctx.createGain(); E.am.gain.value=0.55;
+  E.lfo=ctx.createOscillator(); E.lfo.type='sine'; E.lfo.frequency.value=S.fhz;
+  E.lfoDepth=ctx.createGain(); E.lfoDepth.gain.value=0.45;
+  E.lfo.connect(E.lfoDepth); E.lfoDepth.connect(E.am.gain); E.lfo.start();   // isochronic AM @ flicker rate
+  E.oscL=ctx.createOscillator(); E.oscL.type='sine'; E.oscL.frequency.value=E.base;
+  E.oscR=ctx.createOscillator(); E.oscR.type='sine'; E.oscR.frequency.value=E.base+S.fhz; // binaural beat = fhz
+  E.panL=ctx.createStereoPanner(); E.panL.pan.value=-1; E.panR=ctx.createStereoPanner(); E.panR.pan.value=1;
+  E.oscL.connect(E.panL); E.oscR.connect(E.panR);
+  E.sub=ctx.createOscillator(); E.sub.type='sine'; E.sub.frequency.value=E.base*0.5; E.subg=ctx.createGain(); E.subg.gain.value=0.5; E.sub.connect(E.subg);
+  E.mix=ctx.createGain(); E.panL.connect(E.mix); E.panR.connect(E.mix); E.subg.connect(E.mix);
+  E.lp=ctx.createBiquadFilter(); E.lp.type='lowpass'; E.lp.frequency.value=1100;
+  E.mix.connect(E.lp); E.lp.connect(E.am); E.am.connect(E.master); E.master.connect(ctx.destination);
+  E.oscL.start(); E.oscR.start(); E.sub.start();
+  AUDIO.entrain=E; S.entrain=true;
+}
+function stopEntrain(){ const E=AUDIO.entrain; if(!E){ S.entrain=false; return; }
+  try{ E.master.gain.setTargetAtTime(0.0, AUDIO.ctx.currentTime, 0.08); }catch(e){}
+  setTimeout(()=>{ ['lfo','oscL','oscR','sub'].forEach(k=>{ try{E[k].stop();}catch(e){} }); }, 250);
+  AUDIO.entrain=null; S.entrain=false;
+}
+function fireDrop(auto){
+  let m;
+  if(S.dropFxSel>0) m=(S.dropFxSel-1)%DROP_FX.length;                       // locked to a chosen effect
+  else { m=Math.floor(Math.random()*DROP_FX.length);                        // AUTO — fresh effect each drop, no immediate repeat
+    if(m===S.audio._lastDropFx) m=(m+1)%DROP_FX.length; }
+  S.audio.dropMode=m; S.audio._lastDropFx=m;
+  S.audio.dropEnv=1.0; AUDIO.lastDrop=S.time; S.audio.build=0; AUDIO.primed=0;
+  const fx=DROP_FX[m]; flashHint(`${fx.glyph} DROP — ${fx.name}${auto?' (detected)':''}`); }
+function updateAudio(dt){
+  const a=S.audio;
+  if(!a.on || !AUDIO.analyser){ a.beat=approachTau(a.beat,0,0.3,dt); a.flux=approachTau(a.flux,0,0.2,dt); a.build=approachTau(a.build||0,0,0.6,dt); a.dropEnv=approachTau(a.dropEnv||0,0,0.85,dt); return; }
+  AUDIO.analyser.getByteFrequencyData(AUDIO.data);
+  const d=AUDIO.data, n=d.length, binHz=(AUDIO.ctx.sampleRate*0.5)/n, sens=a.sens;
+  const band=(f0,f1)=>{ let s=0,c=0,i0=Math.max(0,(f0/binHz)|0),i1=Math.min(n-1,Math.ceil(f1/binHz));
+    for(let i=i0;i<=i1;i++){ s+=d[i]; c++; } return c? Math.min(1,(s/c/255)*sens) : 0; };
+  let rl=0; for(let i=0;i<n;i++) rl+=d[i]; rl=Math.min(1,(rl/(n*255))*sens);
+  // AGC: floor scales inversely with sensitivity → higher sens hears quieter detail
+  const P=AUDIO.peak, floor=0.04/Math.max(0.3,sens);
+  const agc=(raw,key)=>{ P[key]=Math.max(raw, (P[key]||floor)*Math.exp(-dt/2.2), floor); return Math.min(1, raw/P[key]); };
+  const sm=(cur,tgt)=> approachTau(cur,tgt, tgt>cur?0.06:0.22, dt);
+  // seven bands: sub-bass → air, each AGC-normalized and smoothed
+  const RANGES={sub:[20,60],bass:[60,150],lowmid:[150,400],mid:[400,1200],highmid:[1200,3500],treble:[3500,8000],air:[8000,16000]};
+  for(const k in RANGES){ a[k]=sm(a[k], agc(band(RANGES[k][0],RANGES[k][1]), k)); }
+  a.level=sm(a.level, agc(rl,'level'));
+  const nb=a.bass;            // smoothed bass band drives the beat onset
+  // log-spaced spectrum (→ GPU texture) + spectral centroid + spectral flux
+  const minF=30, maxF=14000, lg=Math.log(maxF/minF); let csum=0,cwt=0,flux=0;
+  for(let j=0;j<SPEC_N;j++){
+    const f0=minF*Math.exp(lg*j/SPEC_N), f1=minF*Math.exp(lg*(j+1)/SPEC_N);
+    let i0=Math.max(0,(f0/binHz)|0), i1=Math.min(n-1,Math.max(i0,(f1/binHz)|0)), s=0;
+    for(let i=i0;i<=i1;i++) s+=d[i]; s=Math.min(1,(s/(i1-i0+1)/255)*sens);
+    const prev=AUDIO.spec[j]; AUDIO.spec[j]= s>prev ? prev+(s-prev)*0.5 : prev+(s-prev)*0.2;
+    flux += Math.max(0, AUDIO.spec[j]-AUDIO.specPrev[j]); AUDIO.specPrev[j]=AUDIO.spec[j];
+    AUDIO.specTex[j]=(AUDIO.spec[j]*255)|0; csum += AUDIO.spec[j]*j; cwt += AUDIO.spec[j];
+  }
+  flux/=SPEC_N;
+  a.centroid=approachTau(a.centroid, cwt>0?(csum/cwt)/SPEC_N:0.0, 0.3, dt);
+  a.flux=approachTau(a.flux, Math.min(1,flux*7.0), 0.10, dt);
+  AUDIO.fluxSlow=approachTau(AUDIO.fluxSlow, flux, 0.4, dt);
+  // onset = bass kick OR broadband flux (catches snares/hats), with refractory; smooth swell decay
+  AUDIO.bassSlow=approachTau(AUDIO.bassSlow, nb, 0.35, dt);
+  const since=S.time-AUDIO.lastBeatT;
+  const bassOnset=(nb-AUDIO.bassSlow>0.16 && nb>0.22);
+  const onset=bassOnset || (flux>AUDIO.fluxSlow*1.7 && flux>0.02);
+  if(onset && since>0.13){ a.beat=1.0; if(since<2.0){AUDIO.iois.push(since); if(AUDIO.iois.length>8)AUDIO.iois.shift();} AUDIO.lastBeatT=S.time;
+    if(bassOnset) AUDIO.beatPhase=0; }                    // re-lock the grid phase to the kick
+  else a.beat=approachTau(a.beat,0,0.26,dt);
+  if(AUDIO.iois.length>=4){ const s=[...AUDIO.iois].sort((x,y)=>x-y); const med=s[s.length>>1]; if(med>0.25&&med<1.1) a.bpm=Math.round(60/med); }
+  if(a.tempoLock && a.bpm>0){ const bh=a.bpm/60, k=Math.max(1,Math.round(10/bh)), tg=Math.min(16,Math.max(6,bh*k));
+    S.fhz=approachTau(S.fhz,tg,1.2,dt); const fl=document.getElementById('fhz'); if(fl) fl.value=S.fhz;
+    document.getElementById('fhzV').textContent=S.fhz.toFixed(0); document.getElementById('tempoTxt').textContent='⟳ tempo · '+a.bpm+' bpm'; }
+  // spectrum meter
+  // grid-locked beat phase (predictive sync) — pulses exactly on the BPM grid, re-aligned by each kick
+  if(a.bpm>0){ AUDIO.beatPhase=((AUDIO.beatPhase||0)+dt/(60/a.bpm))%1; a.phase=AUDIO.beatPhase; a.pulseSync=Math.pow(1.0-AUDIO.beatPhase,3.0); }
+  else { a.phase=0; a.pulseSync=a.beat; }
+  // --- intelligent build / drop detection ---
+  const hiE=a.treble*0.5 + a.air*0.35 + a.centroid*0.4;            // brightness/riser energy
+  AUDIO.hiSlow=approachTau(AUDIO.hiSlow,hiE,3.5,dt); AUDIO.hiFast=approachTau(AUDIO.hiFast,hiE,0.4,dt);
+  AUDIO.lvlSlow=approachTau(AUDIO.lvlSlow,a.level,2.5,dt);
+  const rising=Math.max(0,(AUDIO.hiFast-AUDIO.hiSlow))*4.0;        // filter-sweep / riser climbing
+  const bt=Math.min(1, rising*Math.min(1,a.level*1.6));
+  a.build=approachTau(a.build, bt, bt>a.build?0.5:1.4, dt);        // anticipation envelope (rise fast, fall slow)
+  if((AUDIO.lvlSlow-a.level)>0.16 && a.build>0.25) AUDIO.primed=Math.min(1,AUDIO.primed+dt*4); else AUDIO.primed=Math.max(0,AUDIO.primed-dt*0.6); // the calm-before dip
+  const useTL = a.source==='file' && S.timeline && AUDIO.fileEl && !AUDIO.fileEl.paused;  // loaded track → timeline drives it
+  const surge=(a.level-AUDIO.lvlSlow)>0.25 && a.bass>0.55 && a.level>0.5 && flux>AUDIO.fluxSlow*2.0;  // the slam (tightened for live)
+  if(S.drop && !useTL && (S.time-AUDIO.lastDrop)>5.0 && surge && (a.build>0.4||AUDIO.primed>0.4)) fireDrop(true);
+  if(useTL) updateTimeline(a);                                      // ✦ precise, predictive, timeline-synced (overrides reactive)
+  a.dropEnv=approachTau(a.dropEnv,0,0.85,dt);                       // blast decays over ~2.5s
+  // --- time-domain WAVEFORM: the actual oscilloscope samples → GPU (RG = L,R) ---
+  if(AUDIO.wave){
+    AUDIO.analyser.getFloatTimeDomainData(AUDIO.wave);
+    if(AUDIO.anL&&AUDIO.anR){ AUDIO.anL.getFloatTimeDomainData(AUDIO.waveL); AUDIO.anR.getFloatTimeDomainData(AUDIO.waveR); }
+    const W=AUDIO.wave, wn=W.length; let pk=1e-4, rms=0, zc=0, ps=0;
+    for(let i=0;i<wn;i++){ const v=W[i], av=v<0?-v:v; if(av>pk)pk=av; rms+=v*v; if((v>=0)!==(ps>=0))zc++; ps=v; }
+    rms=Math.sqrt(rms/wn);
+    a.crest=approachTau(a.crest||0, Math.min(1,(pk/Math.max(rms,1e-3))/4), 0.2, dt); // transient sharpness (peak/RMS)
+    a.zcr  =approachTau(a.zcr||0,  Math.min(1, zc/wn*4), 0.2, dt);                     // zero-crossing rate (brightness)
+    AUDIO.wavePeak=Math.max(pk, AUDIO.wavePeak*Math.exp(-dt/1.5), 0.05/Math.max(0.3,sens)); // slow AGC so quiet tracks still show
+    const g=0.92/AUDIO.wavePeak, lt=AUDIO.waveL||W, rt=AUDIO.waveR||W, T=AUDIO.waveTex;
+    for(let j=0;j<WAVE_N;j++){ const idx=(j/WAVE_N*wn)|0;
+      let l=lt[idx]*g, r=rt[idx]*g; l=l<-1?-1:l>1?1:l; r=r<-1?-1:r>1?1:r;
+      T[j*2]=((l*0.5+0.5)*255)|0; T[j*2+1]=((r*0.5+0.5)*255)|0; }
+  }
+  // --- DRM / silent-capture watchdog (Spotify web mutes on tab-capture) ---
+  if(a.source==='system'){
+    if(a.level>0.02) AUDIO.silentSince=S.time;
+    else if(!AUDIO.silentWarned && (S.time-(AUDIO.silentSince||S.time))>3.0){ AUDIO.silentWarned=true;
+      setAudioStatus('⚠ captured tab is <b>silent</b> — most tabs work, but DRM players (e.g. Spotify web, Apple/Tidal) get muted on capture. Use the app + <b>loopback</b> (🔊 above), or a non-DRM tab (YouTube, SoundCloud, Bandcamp).','warn'); }
+  }
+  const bars=AUDIO.bars; if(bars){ const L=bars.length; for(let b=0;b<L;b++){ const j=Math.min(SPEC_N-1,(b/L*SPEC_N)|0);
+    bars[b].style.height=(Math.min(1,AUDIO.spec[j])*100)+'%'; } }
+}
+document.querySelectorAll('#audioSrc .pill').forEach(p=>{ p.onclick=()=>{
+  if(S.audio.source===p.dataset.src) return;
+  S.audio.source=p.dataset.src;
+  document.querySelectorAll('#audioSrc .pill').forEach(e=>e.classList.toggle('active',e===p));
+  if(S.audio.on){ disableAudio(); enableAudio(); }            // restart with the new source
+  else { const sc=p.dataset.src; setAudioStatus(
+      sc==='file'   ? '📁 file — hit <b>♫ listen</b> (or drag an audio file anywhere) · the track gets <b>✦ analysed</b> for predictive, timeline-synced drops'
+      : sc==='system' ? (isFirefox?'⚠ Firefox can’t capture tab/system audio — use <b>📁 file</b> or <b>♪ mic</b>':'tab — hit <b>♫ listen</b>, pick <b>any tab playing audio</b> + tick <b>Share tab audio</b> · works with YouTube/SoundCloud/Bandcamp etc. (Spotify web is DRM-muted → use its desktop app + loopback)')
+      : 'mic — hit <b>♫ listen</b>, aim it at your speakers/phone',
+      (isFirefox && sc==='system') ? 'warn' : ''); }
+}; });
+if(isFirefox){ const sp=document.querySelector('#audioSrc .pill[data-src=system]');
+  if(sp){ sp.style.opacity='0.5'; sp.title='not supported in Firefox — use file or mic'; } }
+/* ---- OFFLINE TRACK ANALYSIS: decode the whole file → map drops, builds & sections up front ----
+   Live audio can only REACT (always a beat late). A loaded track is fully known, so we can be
+   PREDICTIVE — fire the wormhole exactly on the drop and ramp the anticipation into it. */
+async function analyzeTrack(arrayBuffer){
+  try{
+    const ctx=AUDIO.ctx||new (window.AudioContext||window.webkitAudioContext)();
+    const buf=await ctx.decodeAudioData(arrayBuffer);
+    const sr=buf.sampleRate, N=buf.length;
+    const ch0=buf.getChannelData(0), ch1=buf.numberOfChannels>1?buf.getChannelData(1):ch0;
+    const hop=Math.max(256, Math.floor(sr*0.023)), frames=Math.floor(N/hop), fps=sr/hop;   // ~23 ms frames
+    const level=new Float32Array(frames), bass=new Float32Array(frames), high=new Float32Array(frames);
+    const a1=1-Math.exp(-2*Math.PI*160/sr); let lp=0;                                       // one-pole split @160 Hz
+    for(let f=0;f<frames;f++){ let acc=0,accB=0,accH=0; const s0=f*hop, s1=Math.min(N,s0+hop);
+      for(let i=s0;i<s1;i++){ const x=(ch0[i]+ch1[i])*0.5; lp+=a1*(x-lp); const hi=x-lp; acc+=x*x; accB+=lp*lp; accH+=hi*hi; }
+      const c=Math.max(1,s1-s0); level[f]=Math.sqrt(acc/c); bass[f]=Math.sqrt(accB/c); high[f]=Math.sqrt(accH/c); }
+    const norm=a=>{ let m=1e-6; for(const v of a) if(v>m)m=v; if(m>0) for(let i=0;i<a.length;i++) a[i]/=m; };
+    norm(level); norm(bass); norm(high);
+    const smooth=(a,w)=>{ const o=new Float32Array(a.length); for(let i=0;i<a.length;i++){ let s=0,c=0; for(let k=-w;k<=w;k++){ const j=i+k; if(j>=0&&j<a.length){s+=a[j];c++;} } o[i]=s/c; } return o; };
+    const lvlS=smooth(level,Math.max(1,Math.round(fps*0.12))), lvlSlow=smooth(level,Math.max(1,Math.round(fps*1.5)));
+    // DROP score: an energy surge that's bass-heavy AND follows a relative dip (the classic build→break→slam)
+    const jK=Math.max(1,Math.round(fps*0.18)), dipW=Math.round(fps*1.8), score=new Float32Array(frames);
+    for(let f=jK+1;f<frames;f++){ const jump=lvlS[f]-lvlS[f-jK];
+      let mn=1; for(let j=Math.max(0,f-dipW);j<f;j++) if(lvlS[j]<mn)mn=lvlS[j];
+      const dip=lvlS[f]-mn;
+      score[f]=Math.max(0,jump)*bass[f]*(0.35+0.65*Math.min(1,dip*1.6))*Math.min(1,lvlS[f]*1.4); }
+    let mx=0; for(const v of score) if(v>mx)mx=v; const thr=Math.max(0.03, mx*0.34), refr=Math.round(fps*4);
+    const drops=[]; let last=-1e9;
+    for(let f=2;f<frames-2;f++){ if(score[f]>thr && score[f]>=score[f-1] && score[f]>score[f+1] && (f-last)>refr){
+      // snap to the energy upswing (a hair earlier reads tighter)
+      drops.push(Math.max(0,(f-0.5)/fps)); last=f; } }
+    // SECTIONS: low/high energy segmentation (min 4 s) → structure for guided/timed changes
+    const sections=[]; const hiThr=0.46; let cur=lvlSlow[0]>hiThr?1:0, seg=0;
+    for(let f=1;f<frames;f++){ const st=lvlSlow[f]>hiThr?1:0; if(st!==cur && (f-seg)>fps*4){ sections.push({t:seg/fps,energy:cur}); seg=f; cur=st; } }
+    sections.push({t:seg/fps,energy:cur});
+    return { dur:N/sr, drops, sections, fps, _di:0, _si:0, _lastCt:0, _cd:0, _sx:0 };
+  }catch(e){ console.warn('track analysis failed:', e&&e.message); return null; }
+}
+/* timeline scheduler — runs for a loaded track: predictive build + exact-time drops + guided section changes */
+function guidedSection(sec){
+  const hot=[5,8,3,11,6], calm=[4,1,12,7], pool=sec.energy>0?hot:calm;
+  const m=pool[(S.timeline._sx=(S.timeline._sx+1))%pool.length];
+  setMode(m,true); setAsc(sec.energy>0?0.7:0.3);
+  flashHint(sec.energy>0?('⏫ section → '+MODES[m].name):('⏬ breakdown → '+MODES[m].name));
+}
+function updateTimeline(a){
+  const tl=S.timeline, el=AUDIO.fileEl; if(!tl||!el) return;
+  const ct=el.currentTime;
+  if(ct < tl._lastCt-0.3){ tl._di=0; tl._si=0; tl._cd=0; }      // looped / seeked back → rewind pointers
+  tl._lastCt=ct;
+  const lead=6.0; let bld=0, near=1e9;                           // predictive anticipation into the next drop
+  for(let i=tl._di;i<tl.drops.length;i++){ const dd=tl.drops[i]-ct; if(dd<=0) continue; if(dd<lead){ const r=1-dd/lead; if(r>bld)bld=r; if(dd<near)near=dd; } else break; }
+  if(S.drop) a.build=bld*bld;
+  while(S.drop && tl._di<tl.drops.length && ct>=tl.drops[tl._di]){ fireDrop(true); tl._di++; }  // fire exactly on time
+  if(S.drop && near<3.5 && near>0.4){ const c=Math.ceil(near); if(c!==tl._cd){ tl._cd=c; flashHint('🌀 drop in '+c+'…'); } } else if(near>3.5) tl._cd=0;
+  while(tl._si<tl.sections.length && ct>=tl.sections[tl._si].t){ const sec=tl.sections[tl._si]; tl._si++; if(S.journey && tl._si>1) guidedSection(sec); }
+}
+// 📁 load a track from a file — the universal source (works in every browser)
+function loadAudioFile(file){
+  AUDIO.ctx = AUDIO.ctx || new (window.AudioContext||window.webkitAudioContext)();
+  if(!AUDIO.fileEl){ AUDIO.fileEl=new Audio(); AUDIO.fileEl.loop=true; AUDIO.fileNode=AUDIO.ctx.createMediaElementSource(AUDIO.fileEl); }
+  if(AUDIO.fileEl.src){ try{URL.revokeObjectURL(AUDIO.fileEl.src);}catch(e){} }
+  AUDIO.fileEl.src=URL.createObjectURL(file); AUDIO.fileName=(file.name||'track').slice(0,28);
+  S.audio.source='file'; document.querySelectorAll('#audioSrc .pill').forEach(e=>e.classList.toggle('active',e.dataset.src==='file'));
+  if(S.audio.on) disableAudio(); enableAudio();
+  S.timeline=null;                                               // analyse the whole track for precise, predictive drops
+  if(S.drop && file.arrayBuffer){ setAudioStatus('▶ '+AUDIO.fileName+' · ✦ analysing waveform for drops…','');
+    file.arrayBuffer().then(ab=>analyzeTrack(ab)).then(tl=>{ S.timeline=tl;
+      if(tl){ flashHint(`✦ ${AUDIO.fileName} mapped — ${tl.drops.length} drop${tl.drops.length===1?'':'s'} · ${tl.sections.length} sections (timeline-synced)`);
+        if(S.audio.on&&S.audio.source==='file') setAudioStatus(`▶ ${AUDIO.fileName} · ✦ ${tl.drops.length} drops mapped — predictive sync`,'live'); } }); }
+}
+document.getElementById('audioFile').addEventListener('change',e=>{ if(e.target.files[0]) loadAudioFile(e.target.files[0]); });
+addEventListener('dragover',e=>{ e.preventDefault(); });   // drag-drop: audio→track · image→image-warp
+addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer&&e.dataTransfer.files[0]; if(!f) return;
+  if(f.type.startsWith('audio')) loadAudioFile(f); else if(f.type.startsWith('image')) uploadImage(f); });
+
+// audio INPUT device picker — pick a virtual loopback (BlackHole/Loopback) to capture all machine audio
+async function refreshDevices(){ try{ if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices) return;
+  const ins=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+  const sel=document.getElementById('audioDev'); if(!sel) return;
+  sel.innerHTML='<option value="">— default input —</option>'+ins.map(d=>`<option value="${d.deviceId}">${(d.label||'audio input').replace(/[<>]/g,'')}</option>`).join('');
+  if(S.audio.deviceId) sel.value=S.audio.deviceId;
+  if(ins.some(d=>/blackhole|loopback|soundflower|aggregate|multi-output|vb-?cable/i.test(d.label||'')))
+    document.getElementById('audioHelp').innerHTML='✓ loopback device found — select it above to capture all machine audio';
+}catch(e){} }
+document.getElementById('audioDev').addEventListener('change',e=>{ S.audio.deviceId=e.target.value; S.audio.source='mic';
+  document.querySelectorAll('#audioSrc .pill').forEach(x=>x.classList.toggle('active',x.dataset.src==='mic'));
+  if(S.audio.on){ disableAudio(); enableAudio(); } flashHint('input → '+(e.target.selectedOptions[0]?e.target.selectedOptions[0].textContent:'default')); });
+document.getElementById('audioHelp').onclick=()=>{ refreshDevices(); setAudioStatus(
+  '<b>capture ALL machine audio (macOS):</b><br>1 · install <b>BlackHole</b> → <span style="color:#fff">brew install blackhole-2ch</span><br>2 · Audio MIDI Setup → make a <b>Multi-Output Device</b> = your speakers + BlackHole<br>3 · System Settings → Sound → Output = that Multi-Output<br>4 · pick <b>BlackHole 2ch</b> in the input list above<br>→ now anything playing routes into ENTHEA 🜂','warn'); };
+if(navigator.mediaDevices) navigator.mediaDevices.ondevicechange=refreshDevices;
+document.getElementById('tgAudio').onclick=()=>{ if(S.audio.on) disableAudio(); else enableAudio(); };
+document.getElementById('tgTempo').onclick=()=>{ const a=S.audio; a.tempoLock=!a.tempoLock;
+  document.getElementById('tgTempo').classList.toggle('on',a.tempoLock);
+  if(a.tempoLock && !S.flicker) document.getElementById('tgFlicker').click();
+  if(!a.tempoLock) document.getElementById('tempoTxt').textContent='⟳ lock flicker to tempo';
+  flashHint(a.tempoLock?'⟳ flicker easing to musical tempo (smoothed)':'tempo lock off'); };
+document.getElementById('areact').addEventListener('input',e=>{ S.audio.react=parseFloat(e.target.value);
+  document.getElementById('audReact').textContent=S.audio.react.toFixed(2); });
+document.getElementById('asens').addEventListener('input',e=>{ S.audio.sens=parseFloat(e.target.value);
+  document.getElementById('audSens').textContent=S.audio.sens.toFixed(2); });
+
+const SPEC_CATS=[                                    // mic-spectrum colour zones (low → high)
+  {name:'sub',  hz:60,   c:'#ff4d5e'},  // sub-bass — red
+  {name:'bass', hz:150,  c:'#ff8a3c'},  // bass — orange
+  {name:'lo',   hz:400,  c:'#ffd23c'},  // low-mid — gold
+  {name:'mid',  hz:1200, c:'#5fe070'},  // mid — green
+  {name:'hi',   hz:3500, c:'#34e0c8'},  // high-mid — teal
+  {name:'treb', hz:8000, c:'#4aa6ff'},  // treble — blue
+  {name:'air',  hz:1e9,  c:'#b48bff'},  // air — violet
+];
+function catColor(f){ for(const k of SPEC_CATS){ if(f<=k.hz) return k.c; } return SPEC_CATS[SPEC_CATS.length-1].c; }
+function buildAudioMeter(){
+  const m=document.getElementById('audioMeter'); m.innerHTML=''; AUDIO.bars=[];
+  const minF=30, maxF=14000, lg=Math.log(maxF/minF);
+  for(let i=0;i<METER_BARS;i++){
+    const j=Math.min(SPEC_N-1,(i/METER_BARS*SPEC_N)|0);
+    const f=minF*Math.exp(lg*(j+0.5)/SPEC_N);        // bar centre frequency
+    const c=catColor(f);
+    const d=document.createElement('div'); d.className='mbar';
+    const ii=document.createElement('i'); ii.style.background=c; ii.style.boxShadow='0 0 5px '+c+'66';
+    d.appendChild(ii); m.appendChild(d); AUDIO.bars.push(ii);
+  }
+  const leg=document.getElementById('specLegend');
+  if(leg) leg.innerHTML=SPEC_CATS.map(k=>`<span style="color:${k.c}">${k.name}</span>`).join('');
+}
+/* ============================== PRO: FLIPS · IMAGE · RECORD · EASTER EGGS ============================== */
+const FLIPS = [
+  {id:'candy',  name:'CANDYFLIP',  glyph:'🍬', subs:['lsd','mdma'],                 skin:'spectral'},
+  {id:'hippie', name:'HIPPIEFLIP', glyph:'☮️', subs:['psilo','mdma'],               skin:'hippie'},
+  {id:'kitty',  name:'KITTYFLIP',  glyph:'🐱', subs:['ket','mdma'],                 skin:'kitty'},
+  {id:'nexus',  name:'NEXUSFLIP',  glyph:'🦋', subs:['2cb','mdma'],                 skin:'spectral'},
+  {id:'jedi',   name:'JEDIFLIP',   glyph:'🧘', subs:['lsd','psilo','mdma'],         skin:'jedi'},
+  {id:'trinity',name:'HOLY TRINITY',glyph:'✨',subs:['lsd','psilo','mdma','cannabis'],skin:'soul'},
+];
+const SKINS = { spectral:{palette:0}, hippie:{palette:0,fx:{satBase:1.25,hueRate:0.05}},
+  kitty:{palette:7,fx:{pulse:0.12,pulseRate:2}}, jedi:{palette:4,fx:{satBase:1.1,feedGain:0.7}},
+  soul:{palette:1,fx:{satBase:1.2,hueRate:0.02}} };
+const subById=id=>SUBSTANCES.find(x=>x.id===id);
+function blendFx(ids){ const out={...DEFAULT_FX};
+  Object.keys(DEFAULT_FX).forEach(k=>{ let s=0; ids.forEach(id=>{ s+=({...DEFAULT_FX,...subById(id).fx})[k]; }); out[k]=s/ids.length; });
+  return out; }
+function blendNum(ids,key){ let s=0; ids.forEach(id=>s+=subById(id)[key]); return s/ids.length; }
+function applyFlip(fl){
+  const ids=fl.subs, skin=SKINS[fl.skin]||{};
+  S.fx=blendFx(ids); if(skin.fx) S.fx={...S.fx, ...skin.fx}; S.substance='flip:'+fl.id;
+  setSliderVal('speed','speedV',blendNum(ids,'speed'),2); setSliderVal('cplx','cplxV',blendNum(ids,'cplx'),2);
+  setSliderVal('sym','symV',Math.round(blendNum(ids,'sym')),0); setSliderVal('trail','trailV',blendNum(ids,'trail'),2);
+  setDose(Math.min(1,blendNum(ids,'dose')+0.05)); setPalette(skin.palette!=null?skin.palette:0);
+  setMode(subById(ids[0]).mode,true);
+  document.querySelectorAll('#flips .sub').forEach(e=>e.classList.toggle('active', e.dataset.id===fl.id));
+  document.querySelectorAll('#subs .sub').forEach(e=>e.classList.toggle('active', ids.includes(e.dataset.id))); // light up the stacked drugs
+  document.getElementById('flipDesc').innerHTML=`<b>${fl.name}</b> · ${ids.map(i=>subById(i).name).join(' + ')}<br><span style="color:#ffcf7a">⚠ visual blend, not an endorsement — real combos = compounded risk</span>`;
+  flashHint(`🜄 ${fl.name} — ${ids.length} sacraments stacked`);
+}
+function buildFlipsUI(){ const c=document.getElementById('flips'); if(!c) return; c.innerHTML='';
+  FLIPS.forEach(fl=>{ const b=document.createElement('div'); b.className='sub'; b.dataset.id=fl.id;
+    b.innerHTML=`<span class="g">${fl.glyph}</span>${fl.name}`; b.onclick=()=>applyFlip(fl); c.appendChild(b); }); }
+function unlockFlips(){ if(S.flips) return; S.flips=true;
+  document.getElementById('flipsGroup').style.display='';
+  document.body.style.animation='flipripple 0.8s ease'; setTimeout(()=>document.body.style.animation='',850);
+  try{ const c=AUDIO.ctx||new (window.AudioContext||window.webkitAudioContext)(); AUDIO.ctx=c;
+    const o=c.createOscillator(),g=c.createGain(); o.type='sine'; o.frequency.value=528;   // 528 Hz "love" tone
+    o.connect(g); g.connect(c.destination); o.start(); g.gain.setValueAtTime(0.0001,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18,c.currentTime+0.03); g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+0.7); o.stop(c.currentTime+0.75);
+  }catch(e){}
+  flashHint('🜄✨ FLIPS UNLOCKED — stack the sacraments!');
+  document.getElementById('flipsGroup').scrollIntoView({block:'center'}); }
+// easter egg #1 (simple): triple-click the title.  #2 (bonus): Konami code.
+let _tc=0,_tt=0;
+document.getElementById('title').addEventListener('click',()=>{ const n=performance.now(); if(n-_tt>800)_tc=0; _tt=n; if(++_tc>=3) unlockFlips(); });
+let _kona=[]; const KCODE=['arrowup','arrowup','arrowdown','arrowdown','arrowleft','arrowright','arrowleft','arrowright','b','a'];
+addEventListener('keydown',e=>{ _kona.push(e.key.toLowerCase()); if(_kona.length>KCODE.length)_kona.shift();
+  if(KCODE.length===_kona.length && KCODE.every((x,i)=>_kona[i]===x)) unlockFlips(); });
+
+// IMAGE upload → texture + 6-colour palette extraction
+function uploadImage(file){ const img=new Image(); img.onload=()=>{
+    gl.bindTexture(gl.TEXTURE_2D,imgTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    const cv=document.createElement('canvas'); cv.width=6; cv.height=1; const cx=cv.getContext('2d');
+    cx.drawImage(img,0,0,6,1); const d=cx.getImageData(0,0,6,1).data, pal=[];
+    for(let i=0;i<6;i++){ pal.push([Math.pow(d[i*4]/255,2.2),Math.pow(d[i*4+1]/255,2.2),Math.pow(d[i*4+2]/255,2.2)]); }
+    S.imgPal=pal; S._imgPalFlat=new Float32Array(pal.flat());
+    setPalette(9); setMode(10); flashHint('▣ image loaded → palette extracted + IMAGE WARP');
+  }; img.onerror=()=>flashHint('could not load that image'); img.src=URL.createObjectURL(file); }
+document.getElementById('btnImage').onclick=()=>document.getElementById('imgFile').click();
+document.getElementById('imgFile').addEventListener('change',e=>{ if(e.target.files[0]) uploadImage(e.target.files[0]); });
+
+// RECORD canvas → .webm
+function toggleRec(){ const btn=document.getElementById('btnRec');
+  if(S.rec){ S.rec.stop(); return; }
+  try{ const rec=new MediaRecorder(canvas.captureStream(60),{mimeType:'video/webm'}); const chunks=[];
+    rec.ondataavailable=ev=>{ if(ev.data.size) chunks.push(ev.data); };
+    rec.onstop=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
+      a.download=`enthea_${performance.now()|0}.webm`; a.click(); S.rec=null; btn.classList.remove('on'); btn.textContent='◉ rec'; flashHint('▼ recording saved (.webm)'); };
+    rec.start(); S.rec=rec; btn.classList.add('on'); btn.textContent='■ stop'; flashHint('◉ recording your set…');
+  }catch(e){ flashHint('recording unsupported here'); } }
+document.getElementById('btnRec').onclick=toggleRec;
+
+/* ============================== PRO: MATH HUD · SCENES · MIDI ============================== */
+function _f(x,d){ return (+x).toFixed(d===undefined?2:d); }
+function updateMathHUD(){
+  const m=MODES[S.mode], a=S.audio;
+  const effC=Math.min(1,S.cplx+S.asc*0.4), effS=Math.min(18,S.sym+S.asc*6);
+  let L=[`<b>${m.name}</b>`, `<span class="eq">${m.math}</span>`,
+    `asc φ=${_f(S.asc)} · dose=${_f(S.dose)} · Dₙ n=${Math.round(effS)} · v=${_f(S.speed)}×`];
+  if(S.mode===0){ const kr=14+effC*32, mm=Math.floor(3+effC*9);
+    L.push(`Schwartz w0=0.087 ε=0.051 · kᵣ=${_f(kr,1)} · m=${mm} · ${PLANFORMS[S.planform]}`); }
+  else if(S.mode===1){ const mu=2+S.fxDose*8, g=1.2+S.fxDose*3.8;
+    L.push(`μ=${_f(mu)} coupling · γ=${_f(g)} gain · DoG σₑ1.7 σᵢ3.4`);
+    L.push(mu>5.5?`<span class="hot">Turing ▲ PATTERNED (supercritical)</span>`:`<span class="cold">Turing ▽ flat (subcritical)</span>`); }
+  else if(S.mode===2){ L.push(`Gray–Scott f=${_f(0.030+S.cplx*0.028,4)} k=0.0620 · Dᵤ1 Dᵥ0.5`); }
+  else if(S.mode===6){ L.push(`Poincaré disk {p=${Math.round(S.sym)}} · circle inversion`); }
+  else if(S.mode===8){ const N=Math.max(3,Math.min(12,Math.floor(S.sym))); L.push(`N=${N} plane waves · θᵢ=πi/${N} · ${N%2?'aperiodic ✦':'periodic'}`); }
+  else if(S.mode===9){ const n=Math.floor(2+S.cplx*7)+(a.on?Math.floor(a.mid*5):0), mm=Math.floor(1+S.cplx*6)+(a.on?Math.floor(a.treble*5):0); L.push(`Chladni eigenmode n=${n} m=${mm}`); }
+  else if(S.mode===11){ const sc=_f(2.5+effC*5,1), met=['L² Euclid (round)','L¹ Manhattan (diamond)','L∞ Chebyshev (square)'][Math.floor(S.sym)%3]; L.push(`Worley cellular · ${sc} cells · ${met} · walls=F2−F1`); }
+  else if(S.mode===12){ L.push(`phasor φ=arg Σ e^{iϕ} · F=${_f(2.0+effC*4.5,1)} · fBm-oriented Gabor kernels`); }
+  else if(S.mode===13){ L.push(`hex CA · DoG σₑ1.3 − σᵢ3.4 (discrete Turing) · settle rate ${_f(0.12+S.fxDose*0.30)}`); }
+  else if(S.mode===14){ L.push(`vectorscope · x=Lₜ y=Rₜ · ${WAVE_N}-pt time domain${a.on?'':' (start audio)'}`); }
+  else if(S.mode===15){ L.push(`Mandelbox · scale=${_f(2.55+0.45*Math.sin(S.time*0.1)+(a.on?a.bass*0.5:0),2)} · box∘sphere fold ×9 · sphere-traced`); }
+  else if(S.mode===16){ L.push(`ABC flow · ${PCOUNT.toLocaleString()} particles · transform-feedback · ∇·u=0 (incompressible)`); }
+  else if(S.mode===17){ L.push(`℘(z)=1/z²+Σ[1/(z−ω)²−1/ω²] · 48-term Eisenstein · arg winds −2/cell`); }
+  else if(S.mode===18){ const n=Math.max(2,Math.min(9,Math.round(S.sym))); L.push(`Blaschke deg n=${n} · ${n} zeros · ${n-1} critical pts · coloured by arg B′`); }
+  else if(S.mode===19){ L.push(`Schottky group ⟨a,b⟩ · 4 isometric circles · inverse-orbit limit set (Indra's Pearls)`); }
+  else if(S.mode===20){ L.push(`circle map θ+Ω−(K/2π)sin2πθ · winding W · devil's staircase at K=1`); }
+  else if(S.mode===21){ L.push(`ℤ[i] · a+bi prime ⇔ a²+b² prime (off-axis) · live trial-division`); }
+  else if(S.mode===22){ const n=Math.round(3+Math.min(1,S.cplx)*5); L.push(`θ=Σ qₖ·arg(z−cₖ) · ${n} defects (charge ±1) · excitable spiral waves`); }
+  else if(S.mode===23){ L.push(`de Bruijn pentagrid · Kⱼ=⌊p·eⱼ+γⱼ⌋ · 5-fold Penrose dual`); }
+  else if(S.mode===24){ L.push(`ψ=R_nl(r)Pₗ⁰(cosθ) · |aψ_A+e^{iωt}bψ_B|² beat · ω=${_f(1.1+(a.on?a.bass*2.6:0),2)}`); }
+  else if(S.mode===25){ L.push(`PSL(2,ℤ)=⟨T,S⟩ · z→fundamental domain · depth = continued-fraction length`); }
+  else if(S.mode===26){ const om=(0.55+0.30*(0.5+0.5*Math.sin(S.time*0.2))); L.push(`sine-Gordon breather u=4 atan[(κ/ω)sinωt/cosh κx] · ω=${_f(om,2)} κ=${_f(Math.sqrt(Math.max(0,1-om*om)),2)}`); }
+  else if(S.mode===27){ L.push(`f=b₁+a₂/(b₂+a₃/(b₃+…)) continued fraction · hue=arg f · zeros/poles pinwheel`); }
+  else if(S.mode===28){ L.push(`Abrikosov lattice · ∏(z−vₖ) triangular vortices · arg winds +1/core · |ψ|→0`); }
+  if(S.wall>0) L.push(`<span class="eq">▦ ${WALLPAPERS[S.wall]} · lattice density ${_f(S.wallScale,1)}</span>`);
+  if(S.scope) L.push(`<span class="eq">♒ scope overlay · live waveform trace</span>`);
+  if(S.drop) L.push(`<span class="eq">💥 drop fx · ${S.dropFxSel?DROP_FX[S.dropFxSel-1].name:'AUTO (9 effects)'}</span>`);
+  if(a.on){ L.push(`<span class="aud">♫ ${a.bpm||'–'} bpm · beatφ ${_f(a.phase||0)} · centroid ${_f(a.centroid)} · flux ${_f(a.flux)} · crest ${_f(a.crest)}</span>`);
+    L.push(`<span class="aud">bands ${_f(a.sub)} ${_f(a.bass)} ${_f(a.lowmid)} ${_f(a.mid)} ${_f(a.highmid)} ${_f(a.treble)} ${_f(a.air)}</span>`); }
+  if(a.on && a.source==='file' && S.timeline){ const ct=AUDIO.fileEl?AUDIO.fileEl.currentTime:0;
+    const up=S.timeline.drops.filter(d=>d>ct)[0];
+    L.push(`<span class="aud">✦ timeline · ${S.timeline.drops.length} drops · ${S.timeline.sections.length} sections · t=${_f(ct,1)}s${up!==undefined?` · next drop ${_f(up-ct,1)}s`:''}</span>`); }
+  L.push(`<span class="fps">${S._fps|0} fps · ${MODES.length} states · OKLab</span>`);
+  document.getElementById('mathHUD').innerHTML=L.join('<br>');
+}
+bindToggle('tgMath','math',v=>{ document.getElementById('mathHUD').classList.toggle('on',v); if(v) updateMathHUD();
+  flashHint(v?'∑ math HUD on — the equations, live':'math HUD off'); });
+
+/* scene snapshots (persist to localStorage) */
+const SC_KEY='enthea_scenes'; let scenes; try{ scenes=JSON.parse(localStorage.getItem(SC_KEY)||'[]'); }catch(e){ scenes=[]; } scenes.length=8;
+function saveScenes(){ try{ localStorage.setItem(SC_KEY, JSON.stringify(scenes)); }catch(e){} }
+function snapState(){ return {mode:S.mode,palette:S.palette,planform:S.planform,dose:S.dose,speed:S.speed,cplx:S.cplx,sym:S.sym,trail:S.trail,asc:S.asc,chaos:S.chaos,tone:S.tone,fhz:S.fhz,flicker:S.flicker,ray:S.ray,choreo:S.choreo,wall:S.wall,wallScale:S.wallScale,scope:S.scope,cine:S.cine,trans:S.trans,dropFxSel:S.dropFxSel,fx:{...S.fx},substance:S.substance}; }
+function applyState(s){ setMode(s.mode,true); setPalette(s.palette);
+  S.planform=s.planform; document.querySelectorAll('#planforms .pill').forEach((e,idx)=>e.classList.toggle('active',idx===s.planform));
+  setSliderVal('speed','speedV',s.speed,2); setSliderVal('cplx','cplxV',s.cplx,2); setSliderVal('sym','symV',s.sym,0);
+  setSliderVal('trail','trailV',s.trail,2); setSliderVal('tone','toneV',s.tone,2); setSliderVal('fhz','fhzV',s.fhz,0);
+  setSliderVal('chaos','chaosV',s.chaos,2); setDose(s.dose); setAsc(s.asc); S.fx={...s.fx}; S.substance=s.substance;
+  setWall(s.wall||0); setSliderVal('wallScale','wallScaleV',s.wallScale||3,1);
+  S.scope=!!s.scope; document.getElementById('tgScope').classList.toggle('on',S.scope);
+  setDropFx(s.dropFxSel||0, true);
+  S.cine=s.cine!==false; document.getElementById('tgCine').classList.toggle('on',S.cine);
+  S.trans=s.trans!==false; document.getElementById('tgTrans').classList.toggle('on',S.trans);
+  S.flicker=s.flicker; document.getElementById('tgFlicker').classList.toggle('on',s.flicker);
+  S.ray=s.ray; document.getElementById('tgRay').classList.toggle('on',s.ray);
+  S.choreo=s.choreo; document.getElementById('tgChoreo').classList.toggle('on',s.choreo); }
+function buildScenesUI(){ const c=document.getElementById('scenes'); c.innerHTML='';
+  for(let i=0;i<8;i++){ const b=document.createElement('div'); b.className='scenepad'+(scenes[i]?' full':''); b.textContent=i+1;
+    b.onclick=(e)=>{ if(e.shiftKey){ scenes[i]=null; saveScenes(); b.classList.remove('full'); flashHint('scene '+(i+1)+' cleared'); return; }
+      if(scenes[i]){ applyState(scenes[i]); flashHint('▸ recalled scene '+(i+1)); }
+      else { scenes[i]=snapState(); saveScenes(); b.classList.add('full'); flashHint('● saved scene '+(i+1)); } };
+    c.appendChild(b); } }
+
+/* MIDI-learn (Web MIDI — Chrome; graceful elsewhere) */
+const MIDI={access:null, armed:null}; let MIDIMAP; try{ MIDIMAP=JSON.parse(localStorage.getItem('enthea_midi')||'{}'); }catch(e){ MIDIMAP={}; }
+const MIDI_RANGE={dose:[0,1],asc:[0,1],speed:[0,3],cplx:[0,1],sym:[2,16],trail:[0,0.97],fhz:[4,24],tone:[0,1],chaos:[0,1],areact:[0,1],asens:[0.2,4],aevol:[0,0.4]};
+function applyCC(idd,norm){ const r=MIDI_RANGE[idd]; if(!r) return; const el=document.getElementById(idd); if(!el) return;
+  el.value=r[0]+norm*(r[1]-r[0]); el.dispatchEvent(new Event('input')); }
+function handleMIDI(msg){ const d=msg.data; if((d[0]&0xF0)!==0xB0) return; const key='cc'+d[1];
+  if(S.midiLearn && MIDI.armed){ MIDIMAP[key]=MIDI.armed; try{localStorage.setItem('enthea_midi',JSON.stringify(MIDIMAP));}catch(e){}
+    flashHint('⌁ CC'+d[1]+' → '+MIDI.armed); MIDI.armed=null; document.querySelectorAll('#panel input[type=range]').forEach(e=>e.style.outline=''); return; }
+  if(MIDIMAP[key]) applyCC(MIDIMAP[key], d[2]/127); }
+async function enableMIDI(){ const stat=document.getElementById('midiStat');
+  if(!navigator.requestMIDIAccess){ stat.textContent='unsupported — use Chrome'; S.midi=false; document.getElementById('tgMidi').classList.remove('on'); flashHint('⌁ Web MIDI not supported here (Chrome works)'); return; }
+  try{ MIDI.access=await navigator.requestMIDIAccess(); let n=0; for(const inp of MIDI.access.inputs.values()){ inp.onmidimessage=handleMIDI; n++; }
+    MIDI.access.onstatechange=()=>{ let c=0; for(const inp of MIDI.access.inputs.values()){ inp.onmidimessage=handleMIDI; c++; } stat.textContent=c+' device'+(c===1?'':'s'); };
+    S.midi=true; stat.textContent=n+' device'+(n===1?'':'s'); flashHint('⌁ MIDI on — '+n+' device(s)');
+  }catch(e){ stat.textContent='denied'; S.midi=false; document.getElementById('tgMidi').classList.remove('on'); } }
+document.getElementById('tgMidi').onclick=()=>{ const el=document.getElementById('tgMidi'); if(S.midi){ S.midi=false; el.classList.remove('on'); document.getElementById('midiStat').textContent='off'; } else { el.classList.add('on'); enableMIDI(); } };
+bindToggle('tgMidiLearn','midiLearn',v=>{ if(!v){ MIDI.armed=null; document.querySelectorAll('#panel input[type=range]').forEach(e=>e.style.outline=''); } flashHint(v?'◎ learn: click a slider, then twist a knob':'learn off'); });
+document.querySelectorAll('#panel input[type=range]').forEach(el=>{ el.addEventListener('mousedown',()=>{ if(S.midiLearn){ MIDI.armed=el.id;
+  document.querySelectorAll('#panel input[type=range]').forEach(e=>e.style.outline=''); el.style.outline='2px solid var(--accent2)'; flashHint('◎ now twist a CC for '+el.id); } }); });
+
+buildUI(); buildSubstanceUI(); buildAudioMeter(); buildFlipsUI(); buildScenesUI();
+['tgChoreo','tgDrop','tgTrans'].forEach(idd=>{ const e=document.getElementById(idd); if(e) e.classList.add('on'); });
+document.getElementById('fatal').style.display='none';
+refreshDevices();
+drawSafe();
+requestAnimationFrame(frame);
+console.log('%cENTHEA','color:#b48bff;font-size:20px;font-weight:bold','— neural-field engine online. mathematics of hallucination running.');
+}catch(e){
+  console.error('[ENTHEA] GPU setup failed:',e);
+  _bootRunning=false;
+  setBoot('INIT ERROR: '+e.message,'#ff7777');
+  try{ if(_bootP&&_bootVAO){ gl.useProgram(_bootP); gl.bindVertexArray(_bootVAO); bootDraw(); } }catch(e2){}
+}
+}
+requestAnimationFrame(()=>requestAnimationFrame(deferredInit));
+</script>
+</body>
+</html>
